@@ -6,7 +6,7 @@
 
 [See it on the website](https://dotmoon.vercel.app/pallow) · Made by [DotMoon](https://dotmoon.vercel.app)
 
-Windows and Android. Out very soon.
+**Download for [Windows](https://github.com/dotmoonAI/pallow/releases/latest/download/Pallow.exe) or [Android](https://github.com/dotmoonAI/pallow/releases/latest/download/Pallow.apk).** Free.
 
 </div>
 

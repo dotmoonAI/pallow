@@ -157,8 +157,8 @@ const week = {
 };
 
 // ---- take it home
-// Turn this on with the first release. Until then the buttons would lead nowhere.
-const OUT = false;
+// Without a release the buttons would lead nowhere.
+const OUT = true;
 const at = 'https://github.com/dotmoonAI/pallow/releases/latest/download/', agent = navigator.userAgent, yours = /android/i.test(agent) ? 'Android' : /windows/i.test(agent) ? 'Windows' : '';
 const files = [['Windows', 'Pallow.exe'], ['Android', 'Pallow.apk']].sort((a, b) => (b[0] === yours) - (a[0] === yours)).map(([system, file]) => { const a = document.createElement('a'); if (OUT) a.href = at + file; a.textContent = system; a.translate = false; $('#files').append(a); return a; });
 let over = null;
