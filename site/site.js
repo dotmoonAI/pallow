@@ -13,6 +13,7 @@ const PT = {
   'Say its name.': 'É só falar o nome.',
   'Hi Marcus, I just wanted to quickly check in and see whether there’s any chance you could maybe send me the file today.': 'Oi Marcos, eu só queria dar uma passadinha aqui pra ver se teria alguma chance de você talvez me mandar o arquivo hoje.',
   'Marcus, could you send me the file today?': 'Marcos, me manda o arquivo hoje?',
+  'Play the film': 'Ver o vídeo',
   'Out very soon.': 'Sai muito em breve.',
   'Select anything.': 'Selecione qualquer coisa.', '“Make it shorter.”': '“Deixa mais curto.”',
   'times a week. Free.': 'vezes por semana. De graça.', 'Then it sleeps until Monday.': 'Aí ele dorme até segunda.',
@@ -156,6 +157,27 @@ const week = {
   },
 };
 
+// ---- the film
+const film = $('video'), play = $('#play'), shape = $('#play svg'); let shut = false, hover = false;
+play.ariaLabel = t('Play the film'); if (pt) film.src = '/pallow/filme.mp4';
+play.onpointerenter = () => { hover = true; }; play.onpointerleave = () => { hover = false; };
+play.onclick = () => {
+  if (shut) return; shut = true; play.classList.add('shut'); film.controls = true; film.style.opacity = 1;
+  const open = () => { play.hidden = false; shut = false; play.classList.remove('shut'); film.controls = false; film.style.opacity = 0; };
+  film.play().then(() => { setTimeout(() => { play.hidden = true; }, 260); }, open);
+  film.onended = () => { open(); film.load(); };
+};
+new IntersectionObserver(([e]) => { if (!e.isIntersecting) film.pause(); }).observe(film);
+const show = {
+  draw() {},
+  part(time) {
+    const r = box($('.screen')), x = r.x + r.w / 2, y = r.y + r.h / 2, w = clamp(r.w * .03, 9, 40), size = r.w * (small ? .3 : .19);
+    if (play.hidden) return [gone({ x, y }), gone({ x, y })];
+    const wide = shut ? w * .7 : size * (hover ? .98 : .86);
+    return [-1, 1].map((s, i) => ({ x: x + s * wide, y, w, h: r.h * (shut ? .46 : .4) * (1 + .1 * Math.sin(time * 2.2 + i * 2)), r: 99, stiff: 420, loose: .66 }));
+  },
+};
+
 // ---- take it home
 // Without a release the buttons would lead nowhere.
 const OUT = true;
@@ -168,7 +190,7 @@ $('#note').textContent = t('It only listens after you tap. Your voice goes strai
 const get = { draw() {}, part(time) { const r = box(over ?? files[0]), y = r.y + r.h / 2; return [over ? { x: r.x + r.w / 2 - r.h * .02, y, w: r.w + r.h * .14, h: r.h * .94, r: r.h * .22, stiff: 340, loose: .8 } : cursor(r.x + r.w, y, r.h * .78, blink(time)), gone({ x: r.x + r.w, y })]; } };
 
 // ---- scrolling plays it
-const scenes = [['#top', top], ['#ramble', ramble], ['#places', places], ['#emoji', clap], ['#change', change], ['#week', week], ['#get', get]].map(([q, scene]) => ({ ...scene, el: $(q), p: 0, from: 0, long: 1, last: -1 }));
+const scenes = [['#top', top], ['#ramble', ramble], ['#places', places], ['#emoji', clap], ['#change', change], ['#week', week], ['#film', show], ['#get', get]].map(([q, scene]) => ({ ...scene, el: $(q), p: 0, from: 0, long: 1, last: -1 }));
 function measure() {
   W = innerWidth; H = innerHeight; small = W < 641; edge = pad();
   for (const s of scenes) { s.measure?.(); s.from = s.el.offsetTop; s.long = Math.max(1, s.el.offsetHeight - H); s.last = -1; }
