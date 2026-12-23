@@ -5,5 +5,27 @@
   "buildCommand": "cp ui/base.css ui/motion.js ui/say.js ui/hanken-latin.woff2 ui/hanken-latin-ext.woff2 site/",
   "outputDirectory": "site",
   "cleanUrls": true,
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- site ui vercel.json"
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- site ui vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://dotmoon.vercel.app/pallow",
+      "permanent": false
+    },
+    {
+      "source": "/privacy",
+      "destination": "https://dotmoon.vercel.app/pallow/privacy",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/pallow",
+      "destination": "/"
+    },
+    {
+      "source": "/pallow/:path*",
+      "destination": "/:path*"
+    }
+  ]
 }
