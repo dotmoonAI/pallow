@@ -13,6 +13,7 @@ const PT = {
   'Say its name.': 'É só falar o nome.',
   'Hi Marcus, I just wanted to quickly check in and see whether there’s any chance you could maybe send me the file today.': 'Oi Marcos, eu só queria dar uma passadinha aqui pra ver se teria alguma chance de você talvez me mandar o arquivo hoje.',
   'Marcus, could you send me the file today?': 'Marcos, me manda o arquivo hoje?',
+  'Out very soon.': 'Sai muito em breve.',
   'Select anything.': 'Selecione qualquer coisa.', '“Make it shorter.”': '“Deixa mais curto.”',
   'times a week. Free.': 'vezes por semana. De graça.', 'Then it sleeps until Monday.': 'Aí ele dorme até segunda.',
   'It only listens after you tap. Your voice goes straight to Google to become words, and we never get it. On the free plan Google may learn from it, so keep secrets out.': 'Ele só ouve depois do seu toque. Sua voz vai direto para o Google virar palavras, e nunca chega até nós. No plano grátis, o Google pode aprender com ela, então não fale segredos.',
@@ -156,10 +157,13 @@ const week = {
 };
 
 // ---- take it home
+// Turn this on with the first release. Until then the buttons would lead nowhere.
+const OUT = false;
 const at = 'https://github.com/dotmoonAI/pallow/releases/latest/download/', agent = navigator.userAgent, yours = /android/i.test(agent) ? 'Android' : /windows/i.test(agent) ? 'Windows' : /linux|x11/i.test(agent) ? 'Linux' : '';
-const files = [['Windows', 'Pallow.exe'], ['Linux', 'Pallow.AppImage'], ['Android', 'Pallow.apk']].sort((a, b) => (b[0] === yours) - (a[0] === yours)).map(([system, file]) => { const a = document.createElement('a'); a.href = at + file; a.textContent = system; a.translate = false; $('#files').append(a); return a; });
+const files = [['Windows', 'Pallow.exe'], ['Linux', 'Pallow.AppImage'], ['Android', 'Pallow.apk']].sort((a, b) => (b[0] === yours) - (a[0] === yours)).map(([system, file]) => { const a = document.createElement('a'); if (OUT) a.href = at + file; a.textContent = system; a.translate = false; $('#files').append(a); return a; });
 let over = null;
 for (const a of files) { a.onpointerenter = a.onfocus = () => { over = a; }; a.onpointerleave = a.onblur = () => { over = null; }; }
+if (!OUT) { const soon = document.createElement('p'); soon.className = 'soon'; soon.textContent = t('Out very soon.'); $('#note').before(soon); }
 $('#note').textContent = t('It only listens after you tap. Your voice goes straight to Google to become words, and we never get it. On the free plan Google may learn from it, so keep secrets out.');
 const get = { draw() {}, part(time) { const r = box(over ?? files[0]), y = r.y + r.h / 2; return [over ? { x: r.x + r.w / 2 - r.h * .02, y, w: r.w + r.h * .14, h: r.h * .94, r: r.h * .22, stiff: 340, loose: .8 } : cursor(r.x + r.w, y, r.h * .78, blink(time)), gone({ x: r.x + r.w, y })]; } };
 
