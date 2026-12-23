@@ -11,9 +11,10 @@ const app = process.argv[2], PICTURES = process.env.PICTURES || 'tests/pictures'
 const wait = ms => new Promise(r => setTimeout(r, ms));
 mkdirSync(PICTURES, { recursive: true });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const home = mkdtempSync(join(tmpdir(), 'pallow-')), data = join(home, 'com.dotmoon.pallow'), out = join(home, 'out');
-mkdirSync(data);
-writeFileSync(join(data, 'session'), 'r');
+const home = mkdtempSync(join(tmpdir(), 'pallow-')), data = join(process.platform === 'win32' ? process.env.APPDATA : home, 'com.dotmoon.pallow'), out = join(home, 'out');
+mkdirSync(data, { recursive: true });
+// On Windows the saved sign-in is locked by Windows itself, so there the test signs in like anybody else.
+if (process.platform !== 'win32') writeFileSync(join(data, 'session'), 'r');
 writeFileSync(join(data, 'settings.json'), JSON.stringify({ met: true, words: ['DotMoon'] }));
 
 const win = process.platform === 'win32', by = process.env.LOOK || 'dark';
@@ -57,11 +58,18 @@ const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const notes = by === 'edge' ? spawn(edge, [`--app=${at}/notes`, `--user-data-dir=${join(home, 'edge')}`, '--no-first-run', '--window-size=760,460', '--window-position=200,150'])
   : win ? spawn(resolve('tests/form.exe'), [out, by]) : spawn(PYTHON, [resolve('tests/form.py'), out, by], { stdio: 'inherit' });
 await until('the notes', () => { holds(); return by !== 'edge' || pad.open; }, 25000);
-const env = { ...process.env, PALLOW_URL: at, ...(win ? { APPDATA: home } : { XDG_DATA_HOME: home, LANG: 'en_US.UTF-8' }) };
-const run = spawn(app, ['--quiet'], { env, stdio: 'inherit' });
+const env = { ...process.env, PALLOW_URL: at, ...(!win && { XDG_DATA_HOME: home, LANG: 'en_US.UTF-8' }) };
+const run = spawn(app, win ? [] : ['--quiet'], { env, stdio: 'inherit' });
 run.on('exit', code => { if (!ended) { ended = true; check('it stayed open', false, `it ended with ${code}`); } });
 await until('the app', () => { if (ended) process.exit(1); return inside('pill', 'return document.fonts.status === "loaded" && 1'); }, 25000);
-if (win) await order('front', 'Notes'); else x('windowactivate', '--sync', x('search', '--name', '^Notes$').split('\n')[0]);
+if (win) {
+  const name = await until('signed in', () => inside('settings', `return (await window.__TAURI__.core.invoke('sign_in', { provider: 'google' })).name`), 30000);
+  console.log('       signed in as', name); await wait(1500); await picture(by + '-0-signed-in');
+  // It answers from a window that is gone a moment later.
+  inside('settings', `setTimeout(() => window.__TAURI__.core.invoke('close_settings'), 50)`).catch(() => {});
+  await wait(900);
+}
+if (win) console.log('       in front:', await order('front', 'Notes')); else x('windowactivate', '--sync', x('search', '--name', '^Notes$').split('\n')[0]);
 await wait(700);
 if (win) await order('copy', 'mine');
 const tap = () => press('right'), pill = () => inside('pill', `return { o: +document.getElementById('pill').style.opacity || 0, text: document.getElementById('say').innerText.replace(/\\s+/g, ' ').trim(), light: document.body.classList.contains('light'), at: document.body.dataset.at }`);
