@@ -88,17 +88,18 @@ function listenIn() {
 const hang = () => { mic?.close(); mic = null; };
 
 function begin({ mic: name, blends: can }) {
+  // One that is still being written lands by itself while you say the next one.
+  if (phase !== 'work') take?.drop();
   turn++;
   blends = can;
   if (name !== chosen) { chosen = name; hang(); }
-  take?.drop();
   say.clear();
   now.drop = now.shake = now.slide = 0; if (!docked) { now.on = 0; now.w = BARE; } now.level = now.heard = 0;
   phase = 'talk';
   asleep = false; now.lie = 0;
   at = { ...at, hidden: true };
   listenIn();
-  take = new Take(id => invoke('door', { take: id }), { partial: text => { if (phase === 'talk') say.set(text); }, failed: why => { if (phase === 'talk' || phase === 'work') tell(problem(why)); } });
+  const mine = take = new Take(id => invoke('door', { take: id }), { partial: text => { if (mine === take && phase === 'talk') say.set(text); }, failed: why => { if (mine === take && (phase === 'talk' || phase === 'work')) tell(problem(why)); } });
   for (const sound of mic?.early ?? []) take.hear(sound);
   if (mic) mic.early = [];
 }
@@ -111,18 +112,19 @@ async function end() {
   const quiet = loudest < .004 && !say.list.length;
   // The last word may still be on its way through the microphone.
   await new Promise(done => setTimeout(done, 90));
-  hang();
-  if (quiet) { own.drop(); return tell(t('Didn’t catch that')); }
+  const next = () => my !== turn, land = () => own.gone || invoke('insert', { text }).catch(() => {});
+  if (!next()) hang();
+  if (quiet) { own.drop(); return next() || tell(t('Didn’t catch that')); }
   let text;
   try { text = await own.end(); } catch { return; }
-  if (my !== turn || text == null) return;
-  if (!text) return tell(t('Didn’t catch that'));
+  if (text == null) return;
+  if (!text) return next() || tell(t('Didn’t catch that'));
   text = await emojis(text);
-  if (my !== turn) return;
+  if (next()) return land();
   say.set(text, true);
   invoke('level', { value: 0 });
   await pause(say.list.length ? 260 : 0);
-  if (my !== turn) return;
+  if (next()) return land();
   try { if (phone) await invoke('insert', { text }); else invoke('insert', { text }).catch(why => { if (my === turn) tell(t(why)); }); } catch (why) { return my === turn && tell(t(why)); }
   leave(my);
 }
@@ -154,7 +156,7 @@ listen('start', ({ payload }) => begin(payload));
 // The pill waits for its place. Until then it is already listening.
 listen('here', ({ payload }) => { at = payload; document.body.classList.toggle('light', !payload.dark); document.body.dataset.at = at.x ?? 'none'; wake(); });
 listen('finish', () => { if (phase === 'talk') end(); });
-listen('cancel', () => { if (phase === 'off') return; turn++; hang(); take?.drop(); take = null; phase = 'off'; if (docked) say.set(''); wake(); invoke('over'); });
+listen('cancel', () => { if (phase === 'off') return; turn++; hang(); if (take) take.gone = true; take?.drop(); take = null; phase = 'off'; if (docked) say.set(''); wake(); invoke('over'); });
 listen('speak', ({ payload }) => speak(payload));
 if (phone) {
   document.body.style.setProperty('--high', HIGH + 'px'); document.body.style.setProperty('--in', IN + 'px');

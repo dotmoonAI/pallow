@@ -209,6 +209,8 @@ async fn insert(app: AppHandle, state: State<'_, App>, text: String) -> Reply<()
     let spot = state.spot.borrow().clone().unwrap_or_default();
     let text = if spot.selected.is_none() && sticks(spot.before, &text) { format!(" {text}") } else { text };
     *state.last.lock().unwrap() = text.clone();
+    // What you say next comes after this.
+    state.spot.send_modify(|spot| if let Some(spot) = spot { spot.before = text.chars().last(); spot.selected = None; });
     if *state.home.lock().unwrap() { return app.emit_to("settings", "type", text).map_err(words) }
     tauri::async_runtime::spawn_blocking(move || os::insert(&text)).await.map_err(words)?.then_some(()).ok_or_else(|| "Copied. Paste it where you want".into())
 }

@@ -96,6 +96,12 @@ await step('holding works too, and it puts a space', async () => {
   await until('text', () => holds()[0].endsWith('And tell Marcus.')); await wait(500);
   check('a space in between', holds()[0].endsWith('3. And tell Marcus.'), holds()[0]);
 });
+await step('the next one while the first is still being written', async () => {
+  const was = holds()[0]; next.raw = 'first the bread'; next.clean = 'First the bread.'; await tap(); await until('words', async () => /bread/.test((await pill()).text));
+  next.raw = 'then the milk'; next.clean = 'Then the milk.'; await tap(); await wait(60); await tap();
+  await until('the second', async () => /milk/.test((await pill()).text)); await tap(); await until('text', () => holds()[0].endsWith('milk.')); await wait(500);
+  check('both are there', holds()[0] === was + ' First the bread. Then the milk.', holds()[0]);
+});
 await step('a shortcut is just a shortcut', async () => {
   const doors = seen.doors.length;
   await down('right'); await press('a'); await up('right'); await wait(700);
