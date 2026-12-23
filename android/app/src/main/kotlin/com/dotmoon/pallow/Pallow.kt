@@ -55,7 +55,7 @@ object Pallow {
         "close_settings" -> (host as? MainActivity)?.moveTaskToBack(true)
         "door" -> net.ask(JSONObject().put("take", a.getString("take")).put("language", settings.getString("language")).put("words", settings.getJSONArray("words")).putOpt("selected", PallowService.now?.spot()?.selected))
         "insert" -> PallowService.now?.insert(a.getString("text"))
-        "over" -> PallowService.now?.over()
+        "over" -> PallowService.now?.over(a.getInt("take"))
         "rest" -> PallowService.now?.gone()
         "touch" -> PallowService.now?.touch(a.getJSONArray("at"))
         // These have no meaning on a phone.

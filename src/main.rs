@@ -104,20 +104,20 @@ fn react(app: &AppHandle, code: &str, down: bool, did: keys::Did) {
 
 fn perform(app: &AppHandle, act: Act) {
     note!("{act:?}");
-    let app = app.clone();
+    let (app, turn) = (app.clone(), board().lock().unwrap().turn());
     tauri::async_runtime::spawn(async move {
         let state = app.state::<App>();
         match act {
             Act::Arm => { let _ = app.emit_to("pill", "arm", ()); state.net.warm().await }
             Act::Disarm => { let _ = app.emit_to("pill", "disarm", ()); }
-            Act::Start => begin(&app).await,
+            Act::Start => begin(&app, turn).await,
             Act::Finish => { os::hush(false); let _ = app.emit_to("pill", "finish", ()); }
             Act::Cancel => { os::hush(false); let _ = app.emit_to("pill", "cancel", ()); }
         }
     });
 }
 
-async fn begin(app: &AppHandle) {
+async fn begin(app: &AppHandle, turn: u64) {
     let state = app.state::<App>();
     if !state.net.signed_in().await {
         board().lock().unwrap().stop();
@@ -128,7 +128,7 @@ async fn begin(app: &AppHandle) {
     state.spot.send_replace(None);
     os::hush(true);
     let settings = state.settings.lock().unwrap().clone();
-    let _ = app.emit_to("pill", "start", json!({ "mic": settings.mic, "blends": os::blends() }));
+    let _ = app.emit_to("pill", "start", json!({ "mic": settings.mic, "blends": os::blends(), "take": turn }));
     let _ = app.emit_to("settings", "talking", true);
 
     let home = app.get_webview_window("settings").is_some_and(|w| w.is_focused().unwrap_or(false));
@@ -144,7 +144,9 @@ async fn begin(app: &AppHandle) {
     // Some apps are slow to say where their cursor is. The pill doesn't wait for those, but what is selected still counts.
     let early = tokio::time::timeout(Duration::from_millis(350), &mut hear).await.ok().and_then(|s| s.ok());
     let late = early.is_none();
-    if late { let _ = put_pill(app, &Spot { caret: os::glance(), ..Spot::default() }); }
+    let glance = if late { os::glance() } else { None };
+    let placed = glance.is_some();
+    if late { let _ = put_pill(app, &Spot { caret: glance, ..Spot::default() }); }
     let spot = match early {
         Some(spot) => spot,
         None => tokio::time::timeout(Duration::from_millis(1500), hear).await.ok().and_then(|s| s.ok()).unwrap_or_default(),
@@ -157,7 +159,8 @@ async fn begin(app: &AppHandle) {
         let _ = app.emit_to("pill", "cancel", ());
         return;
     }
-    if !late { let _ = put_pill(app, &spot); }
+    // An app that needed a moment the first time gets the pill at its cursor after all.
+    if !late || !placed && spot.caret.is_some() { let _ = put_pill(app, &spot); }
     state.spot.send_replace(Some(spot));
 }
 
@@ -223,9 +226,9 @@ fn sticks(before: Option<char>, text: &str) -> bool {
 
 /// The page is done with this take, however it went.
 #[tauri::command]
-fn over(app: AppHandle) {
-    note!("over");
-    board().lock().unwrap().stop();
+fn over(app: AppHandle, take: u64) {
+    note!("over {take}");
+    if !board().lock().unwrap().over(take) { return }
     os::hush(false);
     let _ = app.emit_to("settings", "talking", false);
 }

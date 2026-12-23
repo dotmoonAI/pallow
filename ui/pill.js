@@ -89,7 +89,10 @@ function listenIn(again) {
 }
 const hang = () => { mic?.close(); mic = null; };
 
-function begin({ mic: name, blends: can }) {
+/** Which take this is. Its end must not end the one after it. */
+let number = 0;
+function begin({ mic: name, blends: can, take: which }) {
+  number = which;
   // One that is still being written lands by itself while you say the next one.
   if (phase !== 'work') take?.drop();
   turn++;
@@ -138,14 +141,14 @@ async function leave(my) {
   phase = 'off';
   take = null;
   if (docked) { say.clear(); now.w = BARE; now.logo = 1; now.on = now.drop = 0; speed.on = 0; wake(); }
-  invoke('over');
+  invoke('over', { take: number });
 }
 async function tell(text) {
   asleep = text === t('That’s your week. Back on Monday');
   const my = ++turn;
   phase = 'tell';
   hang(); take?.drop(); take = null;
-  invoke('over');
+  invoke('over', { take: number });
   say.set(text);
   tween(520, k => { now.shake = k; }, { ease: k => k, of: say });
   await pause(1900);
@@ -158,7 +161,7 @@ listen('start', ({ payload }) => begin(payload));
 // The pill waits for its place. Until then it is already listening.
 listen('here', ({ payload }) => { at = payload; document.body.classList.toggle('light', !payload.dark); document.body.dataset.at = at.x ?? 'none'; wake(); });
 listen('finish', () => { if (phase === 'talk') end(); });
-listen('cancel', () => { if (phase === 'off') return; turn++; hang(); if (take) take.gone = true; take?.drop(); take = null; phase = 'off'; if (docked) say.set(''); wake(); invoke('over'); });
+listen('cancel', () => { if (phase === 'off') return; turn++; hang(); if (take) take.gone = true; take?.drop(); take = null; phase = 'off'; if (docked) say.set(''); wake(); invoke('over', { take: number }); });
 listen('speak', ({ payload }) => speak(payload));
 if (phone) {
   document.body.style.setProperty('--high', HIGH + 'px'); document.body.style.setProperty('--in', IN + 'px');

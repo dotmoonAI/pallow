@@ -141,7 +141,7 @@ class PallowService : AccessibilityService(), Host {
         if (talking) { talking = false; page?.tell("finish"); return }
         talking = true
         known = null
-        page?.tell("start", JSONObject().put("mic", "").put("blends", true))
+        page?.tell("start", JSONObject().put("mic", "").put("blends", true).put("take", ++takes))
         page?.tell("here", JSONObject().put("x", JSONObject.NULL).put("above", true).put("dark", dark()))
         MainActivity.now?.tell("talking", true)
     }
@@ -170,7 +170,9 @@ class PallowService : AccessibilityService(), Host {
         if (hand.isAttachedToWindow) windowing.updateViewLayout(hand, handAt) else if (hand.parent == null) windowing.addView(hand, handAt)
     }
 
-    fun over() { talking = false; MainActivity.now?.tell("talking", false) }
+    private var takes = 0
+    /** A take is over. If you are already in the next one, that one goes on. */
+    fun over(take: Int) { if (talking && take != takes) return; talking = false; MainActivity.now?.tell("talking", false) }
     /** Nothing to see. It waits a while in case the keyboard comes back, and then gives the memory back. */
     fun gone() {
         glass = null

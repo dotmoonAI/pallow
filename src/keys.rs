@@ -121,6 +121,15 @@ impl Keys {
         Some(Act::Start)
     }
 
+    /// Which take this is.
+    pub fn turn(&self) -> u64 { self.turn }
+    /// That take is over. Whether nobody is talking now: you may already be in the next one, and that one goes on.
+    pub fn over(&mut self, turn: u64) -> bool {
+        if self.talking && turn != self.turn { return false }
+        self.talking = false;
+        true
+    }
+
     /// It is over for another reason, such as no internet.
     pub fn stop(&mut self) {
         self.talking = false;
@@ -140,6 +149,20 @@ mod tests {
 
     fn keys(key: &str) -> Keys { Keys { key: key.into(), ..Keys::default() } }
     fn down(k: &mut Keys, code: &str) -> Did { k.press(code, Instant::now()) }
+
+    #[test]
+    fn the_end_of_one_is_not_the_end_of_the_next() {
+        let mut k = keys("F8");
+        down(&mut k, "F8"); k.release("F8");
+        let first = k.turn();
+        down(&mut k, "F8"); k.release("F8");
+        down(&mut k, "F8"); assert_eq!(k.release("F8").act, Some(Act::Start));
+        assert!(!k.over(first));
+        assert_eq!(down(&mut k, "F8").act, Some(Act::Finish));
+        k.release("F8"); down(&mut k, "F8"); k.release("F8");
+        assert!(k.over(k.turn()));
+        assert_eq!(down(&mut k, "F8").act, Some(Act::Arm));
+    }
 
     #[test]
     fn a_tap_starts_and_a_tap_ends() {
