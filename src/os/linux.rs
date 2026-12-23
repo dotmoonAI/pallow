@@ -231,8 +231,8 @@ pub fn dark(r: [i32; 4]) -> Option<bool> {
 
 // ---------- writing ----------
 
-pub fn insert(text: &str) {
-    let Some(x) = x() else { return };
+pub fn insert(text: &str) -> bool {
+    let Some(x) = x() else { copy(text); return false };
     // Shortcuts still held down would turn the text into something else.
     let started = Instant::now();
     let held = || x.conn.query_pointer(x.root).ok().and_then(|c| c.reply().ok()).is_some_and(|p| u16::from(p.mask) & 0b0100_1101 != 0);
@@ -241,6 +241,7 @@ pub fn insert(text: &str) {
     write(x, text);
     thread::sleep(Duration::from_millis(40));
     TYPING.store(false, Ordering::Relaxed);
+    true
 }
 pub fn copy(text: &str) {
     let text = text.to_string();

@@ -72,7 +72,8 @@ try {
   await wait(2200); picture('letting-it-in');
   await tapOn('[data-is=micro]');
   await until('Android asks', () => /permission/i.test(front())); await wait(900); picture('android-asks');
-  sh(`pm grant ${APP} android.permission.RECORD_AUDIO`); sh('input keyevent 4');
+  const yes = await until('the button', () => { sh('uiautomator dump /sdcard/now.xml'); return sh('cat /sdcard/now.xml').match(/text="While using the app"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i); });
+  sh(`input tap ${(+yes[1] + +yes[3]) / 2 | 0} ${(+yes[2] + +yes[4]) / 2 | 0}`);
   await until('it lights up', () => inside('settings', `return +document.querySelector('[data-is=micro] .w').style.getPropertyValue('--up') > .9`));
   await tapOn('[data-is=keyboard]');
   await until('the settings', () => /settings/i.test(front())); await wait(900); picture('the-switch');

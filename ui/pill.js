@@ -98,7 +98,7 @@ function begin({ mic: name, blends: can }) {
   asleep = false; now.lie = 0;
   at = { ...at, hidden: true };
   listenIn();
-  take = new Take(id => invoke('door', { take: id }), { partial: text => { if (phase === 'talk') say.set(text); }, failed: why => { if (phase === 'talk') tell(problem(why)); } });
+  take = new Take(id => invoke('door', { take: id }), { partial: text => { if (phase === 'talk') say.set(text); }, failed: why => { if (phase === 'talk' || phase === 'work') tell(problem(why)); } });
   for (const sound of mic?.early ?? []) take.hear(sound);
   if (mic) mic.early = [];
 }
@@ -123,7 +123,7 @@ async function end() {
   invoke('level', { value: 0 });
   await pause(say.list.length ? 260 : 0);
   if (my !== turn) return;
-  try { if (phone) await invoke('insert', { text }); else invoke('insert', { text }).catch(() => {}); } catch (why) { return my === turn && tell(t(why)); }
+  try { if (phone) await invoke('insert', { text }); else invoke('insert', { text }).catch(why => { if (my === turn) tell(t(why)); }); } catch (why) { return my === turn && tell(t(why)); }
   leave(my);
 }
 /** The words fall into the text, and the pill goes with them. */

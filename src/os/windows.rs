@@ -241,7 +241,8 @@ pub fn dark(r: [i32; 4]) -> Option<bool> {
 // ---------- writing ----------
 
 /// Puts the text in through the clipboard, and gives the clipboard back what it had. Where that can't work it types.
-pub fn insert(text: &str) {
+/// Pastes the text where the cursor is. Says no when the app in front never took it. Then it stays on the clipboard.
+pub fn insert(text: &str) -> bool {
     wait_for_free_hands();
     let (front, _, id) = front();
     let class = { let mut b = [0u16; 64]; let n = unsafe { GetClassNameW(front, &mut b) }; String::from_utf16_lossy(&b[..n.max(0) as usize]) };
@@ -249,15 +250,72 @@ pub fn insert(text: &str) {
     let mintty = class == "mintty";
     let text = text.replace("\r\n", "\n").replace('\n', "\r\n");
     let before = keep_clipboard();
-    if !put(&text, true) { return write(&text) }
+    // Whoever pastes has to ask this window for the text, so it knows when that has happened.
+    let Some(window) = lend(&text) else { write(&text); return true };
     let (hold, press) = if mintty { (VK_SHIFT, VK_INSERT) } else { (VK_CONTROL, VIRTUAL_KEY(b'V' as u16)) };
     let ext = if mintty { KEYEVENTF_EXTENDEDKEY } else { KEYBD_EVENT_FLAGS(0) };
-    let mark = unsafe { GetClipboardSequenceNumber() };
-    if !send(&[key(hold, 0, KEYBD_EVENT_FLAGS(0)), key(press, 0, ext), key(press, 0, ext | KEYEVENTF_KEYUP), key(hold, 0, KEYEVENTF_KEYUP)]) { let _ = id; }
-    // The app fetches the text when it gets around to it.
-    thread::sleep(Duration::from_millis(450));
-    // If someone copied something in the meantime, that is what should be there.
-    if unsafe { GetClipboardSequenceNumber() } == mark { restore(before) }
+    let paste = || send(&[key(hold, 0, KEYBD_EVENT_FLAGS(0)), key(press, 0, ext), key(press, 0, ext | KEYEVENTF_KEYUP), key(hold, 0, KEYEVENTF_KEYUP)]);
+    let started = Instant::now();
+    let mut sent = paste();
+    let mut taken = pump(900);
+    if !taken && self::front().0 == front && unsafe { SendMessageTimeoutW(front, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 200, None) }.0 != 0 {
+        // The app isn't busy, so the keys got lost on the way.
+        sent = paste();
+        taken = pump(900);
+    }
+    note!("paste into {class} ({id}): sent {sent}, taken {taken} after {:?}", started.elapsed());
+    if taken {
+        // Some apps ask more than once. If someone copied something in the meantime, that is what should be there.
+        pump_for(180);
+        if unsafe { GetClipboardOwner() }.is_ok_and(|w| w == window) { restore(before) }
+    } else { put(&text, false); }
+    unsafe { let _ = DestroyWindow(window); }
+    taken
+}
+
+thread_local! { static LENT: RefCell<(Vec<u8>, bool)> = const { RefCell::new((vec![], false)) }; }
+/// Promises the text to the clipboard. Windows asks for it when somebody pastes.
+fn lend(text: &str) -> Option<HWND> {
+    unsafe extern "system" fn asked(window: HWND, what: u32, a: WPARAM, b: LPARAM) -> LRESULT {
+        match what {
+            WM_RENDERFORMAT => { LENT.with(|l| { let mut l = l.borrow_mut(); if a.0 as u32 == TEXT { l.1 = give(TEXT, &l.0) } }); LRESULT(0) }
+            // It goes away only after the text was taken, or replaced by a copy.
+            WM_RENDERALLFORMATS => LRESULT(0),
+            _ => DefWindowProcW(window, what, a, b),
+        }
+    }
+    static CLASS: OnceLock<()> = OnceLock::new();
+    unsafe {
+        let me = GetModuleHandleW(None).map(|m| HINSTANCE(m.0)).ok();
+        CLASS.get_or_init(|| { RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(asked), hInstance: me.unwrap_or_default(), lpszClassName: w!("PallowLends"), ..Default::default() }); });
+        let window = CreateWindowExW(WINDOW_EX_STYLE(0), w!("PallowLends"), None, WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, me, None).ok()?;
+        LENT.with(|l| *l.borrow_mut() = (text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(), false));
+        if !(0..12).any(|i| { if i > 0 { thread::sleep(Duration::from_millis(12)) } OpenClipboard(Some(window)).is_ok() }) { let _ = DestroyWindow(window); return None }
+        let _ = EmptyClipboard();
+        // First the wish that nobody keeps it, then the text.
+        for name in [w!("ExcludeClipboardContentFromMonitorProcessing"), w!("CanIncludeInClipboardHistory"), w!("CanUploadToCloudClipboard")] { give(RegisterClipboardFormatW(name), &[0; 4]); }
+        // Promising gives nothing back, so only the clipboard itself can say whether it worked.
+        let _ = SetClipboardData(TEXT, None);
+        let worked = IsClipboardFormatAvailable(TEXT).is_ok();
+        let _ = CloseClipboard();
+        if worked { Some(window) } else { let _ = DestroyWindow(window); None }
+    }
+}
+/// Answers whoever asks, until the text is taken.
+fn pump(ms: u64) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_millis(ms) { if LENT.with(|l| l.borrow().1) { return true } pump_for(10) }
+    LENT.with(|l| l.borrow().1)
+}
+fn pump_for(ms: u32) {
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_millis(ms as u64) {
+        unsafe {
+            MsgWaitForMultipleObjectsEx(None, 8, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            let mut message = MSG::default();
+            while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() { DispatchMessageW(&message); }
+        }
+    }
 }
 
 /// Shortcuts still held down would turn the text into something else.

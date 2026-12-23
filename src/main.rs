@@ -1,5 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+/// The test wants to know what happened inside.
+macro_rules! note { ($($a:tt)*) => { if cfg!(feature = "driven") { eprintln!("       [{:?}] {}", $crate::started().elapsed(), format!($($a)*)) } } }
+
 mod keys;
 mod net;
 mod os;
@@ -50,6 +53,7 @@ struct App {
     last: Mutex<String>,
 }
 
+fn started() -> Instant { static AT: OnceLock<Instant> = OnceLock::new(); *AT.get_or_init(Instant::now) }
 type Reply<T> = Result<T, String>;
 fn words(e: impl std::fmt::Display) -> String { e.to_string() }
 
@@ -99,6 +103,7 @@ fn react(app: &AppHandle, code: &str, down: bool, did: keys::Did) {
 }
 
 fn perform(app: &AppHandle, act: Act) {
+    note!("{act:?}");
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let state = app.state::<App>();
@@ -144,6 +149,7 @@ async fn begin(app: &AppHandle) {
         Some(spot) => spot,
         None => tokio::time::timeout(Duration::from_millis(1500), hear).await.ok().and_then(|s| s.ok()).unwrap_or_default(),
     };
+    note!("spot: late {late}, caret {}, selected {}, before {:?}, password {}", spot.caret.is_some(), spot.selected.is_some(), spot.before, spot.password);
     if spot.password {
         board().lock().unwrap().stop();
         os::hush(false);
@@ -204,7 +210,7 @@ async fn insert(app: AppHandle, state: State<'_, App>, text: String) -> Reply<()
     let text = if spot.selected.is_none() && sticks(spot.before, &text) { format!(" {text}") } else { text };
     *state.last.lock().unwrap() = text.clone();
     if *state.home.lock().unwrap() { return app.emit_to("settings", "type", text).map_err(words) }
-    tauri::async_runtime::spawn_blocking(move || os::insert(&text)).await.map_err(words)
+    tauri::async_runtime::spawn_blocking(move || os::insert(&text)).await.map_err(words)?.then_some(()).ok_or_else(|| "Copied. Paste it where you want".into())
 }
 
 /// Whether this text would run into the letter in front of it. Languages without spaces don't need one.
@@ -216,6 +222,7 @@ fn sticks(before: Option<char>, text: &str) -> bool {
 /// The page is done with this take, however it went.
 #[tauri::command]
 fn over(app: AppHandle) {
+    note!("over");
     board().lock().unwrap().stop();
     os::hush(false);
     let _ = app.emit_to("settings", "talking", false);
