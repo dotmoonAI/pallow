@@ -1,5 +1,8 @@
 plugins { id("com.android.application") }
 
+// One version for the computer and the phone.
+val ours = providers.fileContents(rootProject.layout.projectDirectory.file("../Cargo.toml")).asText.get().lines().first { it.startsWith("version = ") }.substringAfter('"').substringBefore('"')
+
 android {
     namespace = "com.dotmoon.pallow"
     compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -7,8 +10,8 @@ android {
         applicationId = "com.dotmoon.pallow"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = ours.split(".").fold(0) { all, n -> all * 100 + n.toInt() }
+        versionName = ours
         // Both are public by design. Row Level Security protects the data.
         buildConfigField("String", "SERVER", "\"https://fylqlenmittrkeksbmyw.supabase.co\"")
         buildConfigField("String", "KEY", "\"sb_publishable_Y5QWrq6JsFb824tDzddhzQ_rqTtEWPU\"")

@@ -92,7 +92,7 @@ const bare = pick => [...pick.querySelectorAll('.w:not(.dot)')].map(w => w.textC
 // ---------- going from one scene to the next ----------
 
 function show(name) {
-  for (const s of ['tale', 'lesson', 'allow', 'door', 'home', 'list', 'press', 'known']) $(s).hidden = s !== name;
+  for (const s of ['tale', 'lesson', 'allow', 'door', 'home', 'list', 'press', 'known', 'fresh']) $(s).hidden = s !== name;
   scene = name;
   $('foot').hidden = name !== 'home';
 }
@@ -556,6 +556,55 @@ if (phone) {
   listen('covered', ({ payload }) => { phone.covered = payload > 90 && payload; document.documentElement.style.setProperty('--kb', payload + 'px'); document.documentElement.classList.toggle('writing', payload > 90 && scene === 'home'); if (scene === 'known') requestAnimationFrame(() => { $('known').scrollTop = 1e6; }); });
   listen('back', () => { if (['list', 'press', 'known'].includes(scene)) $('name').onclick?.(); else if (scene === 'tale') $('skip').click(); else invoke('close_settings'); });
 }
+// ---------- the newest version ----------
+
+let newest = null, looked = 0;
+const version = text => { $('version').classList.toggle('new', !!newest); $('version').textContent = text ? say(text) : newest ? say('Get {v}', { v: newest }) : now.version; };
+/** Looks for a newer one, at most once an hour unless you ask. */
+async function seek(asked) {
+  if (!asked && Date.now() - looked < 3600e3) return;
+  looked = Date.now();
+  try { newest = await invoke('newest'); } catch (why) { looked = 0; if (asked) throw why; }
+  if (!$('version').disabled) version();
+}
+addEventListener('focus', () => seek());
+const news = text => { const at = $('news'); at.replaceChildren(); split(text, at); return pour(words(at), { gap: 60 }); };
+/** One bar fills the window, and the other is gone. */
+const filled = () => [{ x: innerWidth / 2, y: innerHeight / 2, w: innerWidth, h: innerHeight, r: 0, stiff: 150, loose: 1 }, gone({ x: innerWidth - 88, y: innerHeight / 2 })];
+const whole = () => bars.put(0, filled()[0]);
+$('version').onclick = async () => {
+  if ($('version').disabled) return;
+  $('version').disabled = true;
+  try {
+    if (!newest) { version('Looking…'); await Promise.all([seek(true), pause(500)]); if (!newest) { version('You have the newest'); await pause(2200); return; } }
+    if (phone) { await invoke('renew'); version('Open the download'); await pause(6000); return; }
+    await renew();
+  } catch (why) { version(why === 'offline' ? 'You’re offline' : String(why)); await pause(2600); } finally { $('version').disabled = false; version(); }
+};
+/** The bars rise as it comes in. When it is here one of them fills the window, and the new Pallow comes out of it. */
+async function renew() {
+  let far = 0, shown = 0, trouble; const from = performance.now();
+  turn++; await leave(); title(); show('fresh'); news(say('Bringing you {v}.', { v: newest }));
+  const stop = listen('far', ({ payload }) => { far = payload; });
+  bars.part = t => { shown += (Math.min(far, (performance.now() - from) / 2600) - shown) * .09; return [0, 1].map(i => { const h = 68 + (innerHeight - 188) * clamp(shown * 1.2 - i * .2) + bars.dance(t, i) * 46 * (1 - shown); return { x: innerWidth - 88 - (1 - i) * 94, y: innerHeight - 60 - h / 2, w: 68, h, r: 99, stiff: 150, loose: .6 }; }); };
+  bars.energy = 1;
+  try { await invoke('renew'); far = 1; } catch (why) { trouble = why; }
+  (await stop)();
+  if (trouble) { await melt(words($('news'))); bars.part = dancing; await news(trouble === 'offline' ? say('You’re offline') : say(trouble)); await pause(2200); await melt(words($('news'))); return home(); }
+  while (shown < .985) await pause(60);
+  await melt(words($('news')));
+  bars.part = filled;
+  await pause(520);
+  await invoke('reopen');
+}
+/** The window is still full of the old one's bar. */
+async function arrive() {
+  title(); show('fresh');
+  addEventListener('resize', whole); whole();
+  await pause(200); removeEventListener('resize', whole); whole(); await news(say('This is {v}.', { v: now.version })); await pause(900);
+  await melt(words($('news')));
+}
+
 const now = await invoke('start');
 ({ settings, user, autostart } = now);
 if (phone) phone.allowed = now.allowed;
@@ -564,10 +613,12 @@ for (const [id, text] of Object.entries({ lead: 'You talk. It types.', google: '
 $('try').placeholder = say('Now say something.');
 $('try').setAttribute('aria-label', $('try').placeholder);
 $('close').setAttribute('aria-label', say('Close'));
-$('version').textContent = now.version;
+version();
 if (now.error) $('trouble').textContent = now.error === 'offline' ? say('You’re offline') : say(now.error);
 await document.fonts.load('600 56px Hanken');
+if (now.updated && user && settings.met) { bars.part = filled; whole(); }
 invoke('shown');
 if (!settings.met) { $('who').textContent = user?.name || user?.email || ''; begin(); }
 else if (!user) greet();
-else { count(); $('who').textContent = user.name || user.email; if (phone && !(phone.allowed.mic && phone.allowed.keyboard)) await letIn(); home(); }
+else { count(); $('who').textContent = user.name || user.email; if (phone && !(phone.allowed.mic && phone.allowed.keyboard)) await letIn(); if (now.updated) await arrive(); home(); }
+setTimeout(seek, 4000);

@@ -1,7 +1,9 @@
 // Uses the real app the way a person would, with a pretend server.
 //   xvfb-run dbus-run-session -- node tests/drive.mjs target/debug/pallow
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -58,8 +60,10 @@ const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const notes = by === 'edge' ? spawn(edge, [`--app=${at}/notes`, `--user-data-dir=${join(home, 'edge')}`, '--no-first-run', '--window-size=760,460', '--window-position=200,150'])
   : win ? spawn(resolve('tests/form.exe'), [out, by]) : spawn(PYTHON, [resolve('tests/form.py'), out, by], { stdio: 'inherit' });
 await until('the notes', () => { holds(); return by !== 'edge' || pad.open; }, 25000);
-const env = { ...process.env, PALLOW_URL: at, ...(!win && { XDG_DATA_HOME: home, LANG: 'en_US.UTF-8' }) };
-const run = spawn(app, win ? [] : ['--quiet'], { env, stdio: 'inherit' });
+// Its own copy, because it will put a new version in its place.
+const exe = join(home, win ? 'Pallow.exe' : 'Pallow'), UPDATES = 53998; copyFileSync(app, exe);
+const env = { ...process.env, PALLOW_URL: at, PALLOW_UPDATES: `http://127.0.0.1:${UPDATES}`, ...(!win && { XDG_DATA_HOME: home, LANG: 'en_US.UTF-8' }) };
+const run = spawn(exe, win ? [] : ['--quiet'], { env, stdio: 'inherit' });
 run.on('exit', code => { if (!ended) { ended = true; check('it stayed open', false, `it ended with ${code}`); } });
 await until('the app', () => { if (ended) process.exit(1); return inside('pill', 'return document.fonts.status === "loaded" && 1'); }, 25000);
 if (win) {
@@ -148,17 +152,36 @@ await step('a microphone that opens and gives nothing', async () => {
   await deaf(0); check('and it goes on after', true);
 });
 await step('not in passwords', async () => {
-  await press('ctrl', 'tab'); await wait(400); await tap(); await wait(1100);
+  await press('ctrl', 'tab'); await wait(400); await tap(); await wait(1100); await until('the pill is gone', async () => (await pill()).o === 0);
   check('it kept out', (await pill()).o === 0 && holds()[1] === '', holds()[1]);
   await press('ctrl', 'tab'); await wait(300);
 });
 await step('the window', async () => {
-  spawn(app, [], { env, stdio: 'inherit' });
+  spawn(exe, [], { env, stdio: 'inherit' });
   await until('the window', () => inside('settings', 'return document.fonts.status === "loaded" && document.body.textContent.includes("Ctrl")'), 12000);
   await wait(2600); await picture(by + '-5-window');
 });
+// ---- a new version
+const fresh = readFileSync(exe), file = win ? 'Pallow.exe' : 'Pallow';
+let list = {}; const shop = createServer((ask, answer) => {
+  if (ask.url.endsWith('versions.json')) return answer.end(JSON.stringify(list));
+  answer.writeHead(200, { 'content-length': fresh.length }); let sent = 0; const more = () => { if (sent >= fresh.length) return answer.end(); answer.write(fresh.subarray(sent, sent += Math.ceil(fresh.length / 12))); setTimeout(more, 60); }; more();
+}).listen(UPDATES);
+const sell = (version, sha256 = createHash('sha256').update(fresh).digest('hex')) => { list = { [win ? 'windows' : 'linux']: { version, file, sha256 } }; };
+const said = () => inside('settings', `return document.getElementById('version').textContent`), ask = () => inside('settings', `document.getElementById('version').click(); return 1`), news = () => inside('settings', `return document.getElementById('fresh').hidden ? '' : document.getElementById('news').textContent`);
+await step('the newest version', async () => {
+  sell('0.0.9'); await ask(); await until('it says so', async () => await said() === 'You have the newest'); await until('its number again', async () => await said() !== 'You have the newest');
+  sell('9.9.0', '00'); await ask(); await until('a broken one is left alone', async () => (await news()).startsWith('That arrived broken'), 12000); check('nothing changed', readFileSync(exe).equals(fresh)); await until('back home', async () => await said() === 'Get 9.9.0' && !await news()); await wait(1500);
+  sell('9.9.0'); ended = true; let closed = false; run.on('exit', () => { closed = true; }); await ask(); await wait(2300); await picture(by + '-6-coming');
+  await until('the old one closes', () => closed, 15000); for (const page in pages) delete pages[page];
+  await until('the new one says who it is', async () => (await news()).startsWith('This is '), 20000); await wait(700); await picture(by + '-7-fresh');
+  await until('and is ready', async () => !await news(), 9000); await wait(1800); await picture(by + '-8-ready');
+  await until('the old file is gone', () => !existsSync(exe.replace(/(\.exe)?$/, '.old')));
+});
+shop.close();
 ended = true;
 console.log(bad ? `${bad} went wrong` : 'All good.');
 if (film) { film.stdin.write('q'); await new Promise(r => film.on('close', r)); }
-run.kill(); notes.kill(); hand?.kill?.(); server.close();
+run.kill(); try { execFileSync(...(win ? ['taskkill', ['/F', '/IM', 'Pallow.exe']] : ['pkill', ['-f', exe]]), { stdio: 'ignore' }); } catch {} notes.kill(); hand?.kill?.(); server.close();
+await wait(400); try { rmSync(home, { recursive: true, force: true }); } catch {}
 process.exit(bad ? 1 : 0);

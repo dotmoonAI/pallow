@@ -12,7 +12,7 @@ button, textarea, input { font: inherit; letter-spacing: inherit; color: inherit
 #close svg { width: 13px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; transition: transform .4s cubic-bezier(.2, 1.6, .4, 1); }
 #close:hover svg { transform: rotate(90deg); }
 #foot { position: fixed; left: var(--pad); right: var(--pad); bottom: 25px; display: flex; gap: 16px; font-size: 14px; font-weight: 500; letter-spacing: -.005em; color: var(--soft); z-index: 2; }
-#foot button:hover { color: #fff; } #version { margin-left: auto; }
+#foot button:hover { color: #fff; } #version { margin-left: auto; } #version.new { color: #fff; }
 section { position: absolute; inset: 0; }
 .w { display: inline-block; position: relative; white-space: pre; will-change: transform, opacity; }
 
@@ -29,6 +29,9 @@ section { position: absolute; inset: 0; }
 
 #press { display: grid; place-items: center; }
 #ask { font: inherit; font-size: 118px; line-height: .95; text-align: center; padding: 0 40px; }
+
+#fresh { display: grid; align-items: center; padding: 0 var(--pad); }
+#news { font: inherit; font-size: 92px; line-height: 1; max-width: 6.4em; }
 
 #known { overflow-y: auto; scrollbar-width: none; padding: 88px var(--pad) 60px; }
 #known button { display: block; width: max-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .03em 0; }

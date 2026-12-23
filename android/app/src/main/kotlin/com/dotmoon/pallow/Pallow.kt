@@ -53,6 +53,9 @@ object Pallow {
         "allow" -> allow(host, a.getString("what"))
         "keyboard" -> (host as? MainActivity)?.keyboard()
         "close_settings" -> (host as? MainActivity)?.moveTaskToBack(true)
+        "newest" -> net.newest()
+        // Android puts it in place itself, after asking you.
+        "renew" -> browse("${Net.RELEASES}/Pallow.apk")
         "door" -> net.ask(JSONObject().put("take", a.getString("take")).put("language", settings.getString("language")).put("words", settings.getJSONArray("words")).putOpt("selected", PallowService.now?.spot()?.selected))
         "insert" -> PallowService.now?.insert(a.getString("text"))
         "over" -> PallowService.now?.over(a.getInt("take"))

@@ -3,6 +3,8 @@ const PT = {
   // the window is this one sentence, and the words in it are the settings
   'Tap {key} and talk. I hear {language} on {mic}. I know {words}. I start {open}.': 'Aperte {key} e fale. Eu ouço {language} {mic}. Conheço {words}. Começo {open}.',
   'Tap the bars on your keyboard and talk. I hear {language}. I know {words}.': 'Toque nas barras do teclado e fale. Eu ouço {language}. Conheço {words}.',
+  'Get {v}': 'Pegar a {v}', 'Looking…': 'Procurando…', 'You have the newest': 'Você já tem a mais nova', 'Open the download': 'Abra o que baixou', 'Bringing you {v}.': 'Trazendo a {v}.', 'This is {v}.': 'Esta é a {v}.',
+  'That arrived broken, so I left it. Try again.': 'Chegou com defeito, então deixei pra lá. Tente de novo.', 'I can’t change my own file here. Move me to another folder.': 'Não consigo trocar meu arquivo aqui. Me mude para outra pasta.',
   'any language': 'qualquer idioma',
   'your usual mic': 'no microfone de sempre',
   'the names you teach me': 'os nomes que você me ensinar',

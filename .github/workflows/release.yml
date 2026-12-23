@@ -31,5 +31,8 @@ jobs:
       - name: Put it out
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          # What the update button looks at.
+          list='{}'; for pair in windows:Pallow.exe android:Pallow.apk; do file=ready/${pair#*:}; list=$(jq --arg k "${pair%:*}" --arg v "$version" --arg f "${pair#*:}" --arg s "$(sha256sum "$file" | cut -d' ' -f1)" '.[$k] = { version: $v, file: $f, sha256: $s }' <<< "$list"); done
+          jq . <<< "$list" > ready/versions.json
           tag="v$version"; gh release view "$tag" > /dev/null 2>&1 && tag="$tag-$(date +%Y%m%d%H%M)"
           gh release create "$tag" ready/* --latest --title "Pallow $version" --notes "You talk. It types."

@@ -6,6 +6,7 @@ macro_rules! note { ($($a:tt)*) => { if cfg!(feature = "driven") { eprintln!("  
 mod keys;
 mod net;
 mod os;
+mod update;
 
 use keys::{Act, Keys};
 use net::Net;
@@ -51,6 +52,8 @@ struct App {
     home: Mutex<bool>,
     learning: Mutex<Option<tokio::sync::oneshot::Sender<String>>>,
     last: Mutex<String>,
+    /// Where the version is that was just brought.
+    next: Mutex<Option<PathBuf>>,
 }
 
 fn started() -> Instant { static AT: OnceLock<Instant> = OnceLock::new(); *AT.get_or_init(Instant::now) }
@@ -248,7 +251,7 @@ fn level(app: AppHandle, value: f64) { let _ = app.emit_to("settings", "level", 
 
 #[tauri::command]
 async fn start(state: State<'_, App>) -> Reply<Value> {
-    let base = json!({ "settings": *state.settings.lock().unwrap(), "portuguese": os::portuguese(), "autostart": os::autostart::on(), "version": env!("CARGO_PKG_VERSION"), "blocked": os::blocked() });
+    let base = json!({ "settings": *state.settings.lock().unwrap(), "portuguese": os::portuguese(), "autostart": os::autostart::on(), "version": env!("CARGO_PKG_VERSION"), "blocked": os::blocked(), "updated": fresh().lock().unwrap().take().is_some() });
     let mut all = base;
     match state.net.restore().await {
         Ok(user) => all["user"] = json!(user),
@@ -316,8 +319,37 @@ fn close_settings(app: AppHandle, state: State<'_, App>) {
 }
 
 /// Starts or ends a take without the key.
+/// The version that is newer than this one, if there is one.
+#[tauri::command]
+async fn newest() -> Reply<Option<String>> { Ok(update::newer().await?.map(|n| n.version)) }
+
+/// Brings the newest version and puts it where this one is. It runs from the next start on.
+#[tauri::command]
+async fn renew(app: AppHandle, state: State<'_, App>) -> Reply<bool> {
+    let new = update::newer().await?.ok_or("You have the newest")?;
+    let file = update::bring(&new, |far| { let _ = app.emit_to("settings", "far", far); }).await?;
+    let exe = std::env::current_exe().map_err(words)?;
+    update::swap(&exe, &file)?;
+    // From now on this one goes by another name, so remember the right one.
+    *state.next.lock().unwrap() = Some(exe);
+    Ok(true)
+}
+
+/// Makes room for the version that was just put in place.
+#[tauri::command]
+fn reopen(app: AppHandle, state: State<'_, App>) -> Reply<()> {
+    let Some(exe) = state.next.lock().unwrap().clone() else { return Ok(()) };
+    let spot = app.get_webview_window("settings").and_then(|w| w.outer_position().ok()).map_or((0, 0), |at| (at.x, at.y));
+    std::process::Command::new(exe).arg(update::flag(spot)).env("PALLOW_AFTER", std::process::id().to_string()).spawn().map_err(words)?;
+    app.exit(0);
+    Ok(())
+}
+
 #[tauri::command]
 fn talk(app: AppHandle) { let act = board().lock().unwrap().toggle(); perform(&app, act) }
+
+/// Right after an update: where the old window stood. Only the first window wants to know.
+fn fresh() -> &'static Mutex<Option<(i32, i32)>> { static AT: OnceLock<Mutex<Option<(i32, i32)>>> = OnceLock::new(); AT.get_or_init(|| Mutex::new(update::spot(std::env::args()))) }
 
 fn open_settings(app: &AppHandle) -> Reply<()> {
     if let Some(window) = app.get_webview_window("settings") {
@@ -327,13 +359,16 @@ fn open_settings(app: &AppHandle) -> Reply<()> {
     let app = app.clone();
     // Windows waits for the page while it makes a window, so this must not happen where the page is served from.
     std::thread::spawn(move || {
+        let spot = *fresh().lock().unwrap();
         let made = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App("settings.html".into()))
             .title("Pallow").inner_size(SETTINGS.0, SETTINGS.1).center().visible(false)
             .decorations(false).shadow(true).resizable(false).maximizable(false)
-            .background_color(tauri::window::Color(0, 0, 0, 255))
+            .background_color(if spot.is_some() { tauri::window::Color(255, 255, 255, 255) } else { tauri::window::Color(0, 0, 0, 255) })
             .additional_browser_args(&browser_args())
             .on_navigation(ours)
             .build();
+        // Nought, nought is what a system says that doesn't know.
+        if let (Ok(window), Some((x, y))) = (&made, spot.filter(|s| *s != (0, 0))) { let _ = window.set_position(tauri::PhysicalPosition::new(x, y)); }
         if let Ok(window) = made { os::ready(&window); os::round(&window) }
     });
     Ok(())
@@ -394,11 +429,12 @@ fn driven(app: AppHandle) {
 }
 
 fn main() {
+    update::clean_up();
     os::prepare();
     let quiet = std::env::args().any(|a| a == "--quiet");
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| { let _ = open_settings(app); }))
-        .invoke_handler(tauri::generate_handler![start, left, sign_in, sign_out, set, learn_key, forget_learning, here, shown, close_settings, talk, door, insert, over, rest, shape, level])
+        .invoke_handler(tauri::generate_handler![start, left, sign_in, sign_out, set, learn_key, forget_learning, here, shown, close_settings, talk, door, insert, over, rest, shape, level, newest, renew, reopen])
         .setup(move |app| {
             let folder = app.path().app_data_dir()?;
             std::fs::create_dir_all(&folder)?;
@@ -406,7 +442,7 @@ fn main() {
             let settings: Settings = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
             board().lock().unwrap().key = settings.key.clone();
             os::keep(&settings.key);
-            app.manage(App { net: Arc::new(Net::new(folder)), settings: Mutex::new(settings), file, own: Mutex::default(), spot: watch::Sender::new(None), home: Mutex::default(), learning: Mutex::default(), last: Mutex::default() });
+            app.manage(App { net: Arc::new(Net::new(folder)), settings: Mutex::new(settings), file, own: Mutex::default(), spot: watch::Sender::new(None), home: Mutex::default(), learning: Mutex::default(), last: Mutex::default(), next: Mutex::default() });
 
             let pill = WebviewWindowBuilder::new(app, "pill", WebviewUrl::App("pill.html".into()))
                 .title("Pallow pill").inner_size(PILL.0, PILL.1).visible(false)

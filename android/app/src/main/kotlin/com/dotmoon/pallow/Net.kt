@@ -196,7 +196,20 @@ class Net(
     /** Gets a fresh sign-in ready, so that the first word doesn't have to wait for it. */
     suspend fun warm() { try { token() } catch (_: Problem) {} }
 
+    /** The version on the site that is newer than this one, if there is one. */
+    suspend fun newest(): String? {
+        val answer = http("$RELEASES/versions.json", emptyMap(), null)
+        if (answer.status >= 300) throw Problem(OFFLINE)
+        return answer.json().optJSONObject("android")?.optString("version")?.takeIf { newer(it, BuildConfig.VERSION_NAME) }
+    }
+
     companion object {
+        const val RELEASES = "https://github.com/dotmoonAI/pallow/releases/latest/download"
+        fun newer(one: String, than: String): Boolean {
+            val (a, b) = listOf(one, than).map { v -> v.split('.').map { it.toIntOrNull() ?: return false } }
+            for (i in 0 until maxOf(a.size, b.size)) (a.getOrElse(i) { 0 } - b.getOrElse(i) { 0 }).let { if (it != 0) return it > 0 }
+            return false
+        }
         const val PORT = 53682
         private val PROVIDERS = listOf("google", "github")
         private fun safe(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
