@@ -1,5 +1,6 @@
 // The one window. It is a sentence, and you change it by picking its words. The two bars play every other part:
 // they are the l's in the name, they dance behind the text, they become the typing cursor, and one fills the window.
+import { make } from './intro.js';
 import { mark } from './mark.js';
 import { Bars, clamp, each as each_, both, melt, mix, pause, pour, still, tween } from './motion.js';
 import { inPortuguese, keyName, raw, say, speak } from './words.js';
@@ -7,7 +8,7 @@ import { inPortuguese, keyName, raw, say, speak } from './words.js';
 const { invoke } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
 const bars = new Bars([...document.querySelectorAll('.bar')]);
-let level = () => {}, settings, user, autostart, scene = '', turn = 0;
+let level = () => {}, settings, user, autostart, scene = '', turn = 0, week = {};
 // What Google's live transcription understands.
 const LANGUAGES = 'af-ZA sq-AL am-ET ar-EG hy-AM az-AZ eu-ES be-BY bn-BD bs-BA bg-BG my-MM ca-ES zh-CN zh-TW hr-HR cs-CZ da-DK nl-NL en-US en-GB en-AU en-IN et-EE fil-PH fi-FI fr-FR fr-CA gl-ES ka-GE de-DE el-GR gu-IN he-IL hi-IN hu-HU is-IS id-ID it-IT ja-JP kn-IN kk-KZ km-KH ko-KR lo-LA lv-LV lt-LT mk-MK ms-MY ml-IN mr-IN mn-MN ne-NP no-NO fa-IR pl-PL pt-BR pt-PT pa-IN ro-RO ru-RU sr-RS si-LK sk-SK sl-SI es-ES es-MX sw-KE sv-SE ta-IN te-IN th-TH tr-TR uk-UA ur-PK uz-UZ vi-VN zu-ZA'.split(' ');
 
@@ -21,7 +22,9 @@ const wide = (text, like) => { const w = document.createElement('span'); w.textC
 
 const size = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--size'));
 /** Behind the text, on the right, as tall as your voice. */
-const dancing = t => [0, 1].map(i => ({ x: innerWidth - 54 - 47 - (1 - i) * 136, y: innerHeight / 2 + 4, w: 94, h: mix(i ? 170 : 236, innerHeight - 76, bars.dance(t, i)), r: 99, stiff: bars.voice > .05 ? 420 : 170, loose: .62 }));
+const dancing = t => week.left === 0 ? sleeping(t) : [0, 1].map(i => ({ x: innerWidth - 54 - 47 - (1 - i) * 136, y: innerHeight / 2 + 4, w: 94, h: mix(i ? 170 : 236, innerHeight - 76, bars.dance(t, i)), r: 99, stiff: bars.voice > .05 ? 420 : 170, loose: .62 }));
+/** Nothing left this week, so they lie down until Monday. */
+const sleeping = t => [0, 1].map(i => ({ x: innerWidth - 54 - (i ? 85 : 118), y: innerHeight - 150 - (1 - i) * 112 - Math.sin(t * 1.3 - i * .7) * 4, w: (i ? 170 : 236) + Math.sin(t * 1.3 - i * .7) * 7, h: 94, r: 99, stiff: 60, loose: .8 }));
 const cursor = (x, y, on = true) => ({ x, y, w: 7, h: size() * .86, r: 99, stiff: 420, loose: .74, o: on ? 1 : 0 });
 const gone = near => ({ x: near.x, y: near.y, w: 0, h: 0, stiff: 380, loose: 1 });
 /** The l's of the name on the first screen. */
@@ -83,7 +86,7 @@ const bare = pick => [...pick.querySelectorAll('.w:not(.dot)')].map(w => w.textC
 // ---------- going from one scene to the next ----------
 
 function show(name) {
-  for (const s of ['door', 'home', 'list', 'press', 'known']) $(s).hidden = s !== name;
+  for (const s of ['tale', 'lesson', 'door', 'home', 'list', 'press', 'known']) $(s).hidden = s !== name;
   scene = name;
   $('foot').hidden = name !== 'home';
 }
@@ -393,6 +396,56 @@ async function greet() {
   await door();
   for (const [i, id] of ['lead', 'ways', 'trouble'].entries()) tween(700, k => { $(id).style.opacity = k; $(id).style.transform = `translateY(${(1 - k) * 22}px)`; }, { wait: 380 + i * 110 });
 }
+/** You do it yourself, with your own key. */
+let taught = () => {}, heard = () => {};
+async function lesson() {
+  const my = ++turn, cap = $('cap'), how = $('how'), first = $('first');
+  $('name').style.opacity = 0;
+  show('lesson');
+  cap.replaceChildren(); split(keyName(settings.key), cap);
+  first.value = ''; $('later').textContent = say('Later');
+  const tell = async text => { await tween(160, k => { how.style.opacity = 1 - k; }, { of: how }); how.textContent = text; tween(600, k => { how.style.opacity = k; how.style.transform = `translateY(${(1 - k) * 14}px)`; }, { of: how }); };
+  let down = 0, pulse = 0;
+  const w = Math.max(230, wide(keyName(settings.key), cap) + 120);
+  // The key moves a little now and then, as if to say: this one.
+  const asKey = t => { pulse = down || Math.max(0, Math.sin(t * 2.6)) ** 14 * .5; return [{ x: innerWidth / 2, y: 218 + pulse * 13, w: w - pulse * 12, h: 208 - pulse * 34, r: 46, stiff: 360, loose: .58 }, gone({ x: innerWidth / 2, y: 320 })]; };
+  const rest = () => { bars.part = asKey; pour(words(cap), { wait: 160, gap: 60 }); tell(say('Tap it, and say something.')); };
+  rest();
+  tween(600, k => { $('later').style.opacity = k; }, { wait: 1200, of: $('later') });
+  first.focus();
+  await new Promise(done => {
+    pressing = on => { down = on ? 1 : 0; };
+    heard = on => {
+      if (my !== turn) return;
+      if (on) { down = 0; melt(words(cap)); bars.part = dancing; bars.energy = 1.2; tell(say('I’m listening. Tap again when you’re done.')); }
+      else setTimeout(() => { if (my === turn && !first.value) rest(); }, 700);
+    };
+    taught = async () => { bars.energy = 1.2; await tell(say('It works like this everywhere.')); await pause(2600); done(); };
+    $('later').onclick = done;
+  });
+  taught = heard = pressing = () => {};
+  if (my !== turn) return;
+  const all = [how, first, $('later')], was = all.map(e => +(getComputedStyle(e).opacity));
+  await Promise.all([melt(words(cap)), tween(260, k => all.forEach((e, i) => { e.style.opacity = was[i] * (1 - k); }))]);
+  first.style.opacity = '';
+}
+let pressing = () => {};
+const tale = make({ bars, box, cursor, gone, dancing });
+/** From the start: what it does, who you are, and now you. */
+async function begin() {
+  turn++;
+  $('name').style.opacity = 0;
+  show('tale');
+  await tale.play();
+  if (!user) return greet();
+  await teachAndGo();
+}
+async function teachAndGo() { if (!now.blocked) await lesson(); set('met', true); home(); }
+/** Only worth a word when it is nearly over. */
+async function count() {
+  week = await invoke('left').catch(() => null) ?? {};
+  $('week').textContent = week.left === 0 ? say('Asleep until Monday') : week.left <= week.limit / 10 ? say('{n} more until Monday', { n: week.left }) : now.blocked ? say(now.blocked) : '';
+}
 async function enter() {
   const [pa, ow] = $('big').querySelectorAll('span');
   for (const id of ['lead', 'ways', 'trouble']) { const e = $(id), was = +(e.style.opacity || 1); tween(180, k => { e.style.opacity = was * (1 - k); }); }
@@ -400,7 +453,8 @@ async function enter() {
   await Promise.all([[pa, -1], [ow, 1]].map(([e, way]) => tween(300, k => { e.style.opacity = 1 - k; e.style.transform = `translateX(${way * k * .22}em)`; e.style.filter = `blur(${k * 16}px)`; }, { ease: k => k * k })));
   pa.style.filter = ow.style.filter = '';
   $('who').textContent = user.name || user.email;
-  home();
+  count();
+  if (settings.met) home(); else teachAndGo();
 }
 async function signIn(provider) {
   $('trouble').textContent = say('Finish in your browser.');
@@ -411,11 +465,21 @@ async function signIn(provider) {
 $('google').onclick = () => signIn('google');
 $('github').onclick = () => signIn('github');
 $('out').onclick = async () => { invoke('sign_out'); user = null; turn++; await leave(); greet(); };
+$('again').onclick = async () => { turn++; await leave(); begin(); };
 $('close').onclick = () => invoke('close_settings');
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('try').value) invoke('close_settings'); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('try').value && scene !== 'tale') invoke('close_settings'); });
 addEventListener('contextmenu', e => { if (!e.target.closest('textarea, input')) e.preventDefault(); });
 listen('level', ({ payload }) => { level(payload); bars.voice = Math.max(bars.voice, payload); });
-listen('key', ({ payload }) => { if (scene === 'home') { swell(pickOf('key'), payload ? 1 : .05); if (payload) bars.energy = Math.max(bars.energy, .5); } });
+listen('talking', ({ payload }) => { heard(payload); if (!payload) count(); });
+// What you said, written into Pallow's own window.
+listen('type', ({ payload }) => {
+  const field = scene === 'lesson' ? $('first') : $('try');
+  field.focus();
+  document.execCommand('insertText', false, payload);
+  field.scrollTop = 1e6;
+  if (scene === 'lesson') taught();
+});
+listen('key', ({ payload }) => { pressing(payload); if (scene === 'home') { swell(pickOf('key'), payload ? 1 : .05); if (payload) bars.energy = Math.max(bars.energy, .5); } });
 // The bars notice the mouse.
 let mouse = null;
 addEventListener('pointermove', e => { if (mouse) bars.energy = Math.min(1, bars.energy + Math.hypot(e.x - mouse.x, e.y - mouse.y) * (e.x > innerWidth * .55 ? .0022 : .0004)); mouse = { x: e.x, y: e.y }; });
@@ -425,22 +489,23 @@ const twin = document.createElement('div');
 twin.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;pointer-events:none';
 document.body.append(twin);
 function here() {
-  const field = $('try');
-  if (document.activeElement !== field) return invoke('here', { caret: null, selected: null });
+  const field = document.activeElement;
+  if (field?.tagName !== 'TEXTAREA') return invoke('here', { caret: null, selected: null, before: null });
   const style = getComputedStyle(field), at = field.getBoundingClientRect(), dot = document.createElement('span');
   for (const p of ['font', 'letterSpacing', 'padding', 'width', 'boxSizing']) twin.style[p] = style[p];
   twin.textContent = field.value.slice(0, field.selectionEnd);
   dot.textContent = '\u200b';
   twin.append(dot);
   const spot = dot.getBoundingClientRect(), y = Math.min(at.top + spot.top - field.scrollTop, at.bottom - 30);
-  invoke('here', { caret: [at.left + spot.left, y, at.left + spot.left + 2, y + spot.height], selected: field.value.slice(field.selectionStart, field.selectionEnd) || null });
+  invoke('here', { caret: [at.left + spot.left, y, at.left + spot.left + 2, y + spot.height], selected: field.value.slice(field.selectionStart, field.selectionEnd) || null, before: [...field.value.slice(0, field.selectionStart)].at(-1) ?? null });
 }
+$('try').addEventListener('input', () => $('try').classList.toggle('colorful', /\p{Extended_Pictographic}/u.test($('try').value)));
 for (const what of ['selectionchange', 'focusin', 'focusout', 'input']) document.addEventListener(what, () => requestAnimationFrame(here));
 
 const now = await invoke('start');
 ({ settings, user, autostart } = now);
 speak(now.portuguese);
-for (const [id, text] of Object.entries({ lead: 'You talk. It types.', google: 'Continue with Google', github: 'Continue with GitHub', out: 'Sign out' })) $(id).textContent = say(text);
+for (const [id, text] of Object.entries({ lead: 'You talk. It types.', google: 'Continue with Google', github: 'Continue with GitHub', out: 'Sign out', again: 'Play the intro' })) $(id).textContent = say(text);
 $('try').placeholder = say('Now say something.');
 $('try').setAttribute('aria-label', $('try').placeholder);
 $('close').setAttribute('aria-label', say('Close'));
@@ -448,6 +513,6 @@ $('version').textContent = now.version;
 if (now.error) $('trouble').textContent = now.error === 'offline' ? say('You’re offline') : say(now.error);
 await document.fonts.load('600 56px Hanken');
 invoke('shown');
-if (!user) greet();
-else if (now.fresh) { await door(); await pause(900); enter(); }
-else { $('who').textContent = user.name || user.email; home(); }
+if (!settings.met) { $('who').textContent = user?.name || user?.email || ''; begin(); }
+else if (!user) greet();
+else { count(); $('who').textContent = user.name || user.email; home(); }

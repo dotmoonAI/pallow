@@ -43,3 +43,14 @@ section { position: absolute; inset: 0; }
 #ways button:first-child { background: #fff; color: #000; } #ways button:hover { background: #333; } #ways button:first-child:hover { background: #dcdcdc; } #ways button:active { transform: scale(.96); }
 #trouble { position: absolute; left: calc(var(--pad) + 4px); bottom: 28px; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--soft); }
 :focus-visible { outline: 2px solid #fff; outline-offset: 4px; } textarea:focus-visible, input:focus-visible { outline: 0; }
+
+/* The introduction */
+#line, #ghost { position: absolute; left: var(--pad); right: 90px; }
+.ramble { top: 50%; transform: translateY(-58%); font-size: 74px; line-height: 1.04; }
+.places { top: 50%; transform: translateY(-50%); font-size: 112px; line-height: 1.05; white-space: nowrap; width: max-content; right: auto !important; }
+#under, #how { position: absolute; left: calc(var(--pad) + 3px); bottom: 62px; font-size: 30px; letter-spacing: -.03em; color: var(--soft); }
+#skip, #later { position: absolute; right: var(--pad); bottom: 66px; font-size: 17px; letter-spacing: -.012em; color: var(--soft); opacity: 0; z-index: 6; } #skip:hover, #later:hover { color: #fff; }
+#cap { position: absolute; left: 0; right: 0; top: 214px; transform: translateY(-50%); text-align: center; font: inherit; font-size: 92px; line-height: 1; }
+/* Under a bar an emoji would change its color, so what you write stays next to them. */
+#try.colorful { padding-right: 260px; }
+#first { position: absolute; left: var(--pad); right: 320px; top: 356px; height: 160px; resize: none; caret-color: #fff; font-size: 46px; user-select: text; -webkit-user-select: text; cursor: text; scrollbar-width: none; }

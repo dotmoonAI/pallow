@@ -23,6 +23,15 @@ const PT = {
   'Sign out': 'Sair', 'Close': 'Fechar', 'Back': 'Voltar',
   'Right Ctrl': 'Ctrl direito', 'Left Ctrl': 'Ctrl esquerdo', 'Right Shift': 'Shift direito', 'Left Shift': 'Shift esquerdo',
   'Right Alt': 'Alt direito', 'Left Alt': 'Alt esquerdo', 'Right Super': 'Super direito', 'Left Super': 'Super esquerdo',
+  // the introduction
+  'uhm so let’s meet on tuesday no wait friday at like eight fire emoji': 'ééé então vamos marcar na terça não pera sexta tipo às oito emoji de fogo',
+  'Let’s meet on Friday at 8 🔥': 'Vamos marcar sexta às 8 🔥',
+  'You talk.': 'Você fala.', 'It types.': 'Ele digita.', 'Skip': 'Pular', 'Later': 'Depois', 'Play the intro': 'Ver a abertura',
+  'In your chat.|In your email.|In your code.|Anywhere.': 'Na conversa.|No e-mail.|No código.|Em tudo.',
+  'Tap it, and say something.': 'Aperte e fale alguma coisa.',
+  'I’m listening. Tap again when you’re done.': 'Estou ouvindo. Aperte de novo quando acabar.',
+  'It works like this everywhere.': 'Funciona assim em todo lugar.',
+  'Asleep until Monday': 'Dormindo até segunda', '{n} more until Monday': 'Mais {n} até segunda',
   // the pill
   'Didn’t catch that': 'Não entendi',
   'Your mic is silent': 'Seu microfone está mudo',
