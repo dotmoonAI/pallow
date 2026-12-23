@@ -36,7 +36,7 @@ export function tween(ms, draw, { wait = 0, ease = soft, of } = {}) {
     if (of) owners.set(of, () => { stop(); done(); });
   });
 }
-export const pause = ms => still.matches ? Promise.resolve() : new Promise(done => { let from; const stop = each(now => { from ??= now; if (now - from >= ms) { stop(); done(); } }); });
+export const pause = ms => new Promise(done => { let from; const stop = each(now => { from ??= now; if (now - from >= ms) { stop(); done(); } }); });
 
 /** Words come in like something being said: up, and into focus. */
 export const pour = (words, { wait = 0, gap = 22 } = {}) => Promise.all([...words].map((w, i) => {

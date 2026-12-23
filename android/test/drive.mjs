@@ -128,7 +128,7 @@ try {
     await until('it stops', async () => (await pill()).text === ''); await wait(700); check('nothing was written', notes()[0] === was); check('and it stays', (await pill()).o > .9);
   });
   await step('not in passwords', async () => {
-    sh(`input tap ${W * .4 | 0} ${W * .4 | 0}`); await until('it leaves', async () => (await pill()).o === 0 && !hand()?.[0]); await wait(400); picture('password');
+    sh(`input tap ${W * .4 | 0} ${W * .48 | 0}`); await until('it leaves', async () => (await pill()).o === 0 && !hand()?.[0]); await wait(400); picture('password');
     await chat(); await until('it comes back', async () => (await pill()).o > .9);
   });
   await step('flung away', async () => {
