@@ -239,7 +239,9 @@ class PallowService : AccessibilityService(), Host {
         fun sticks(before: Char?, text: String): Boolean {
             fun spaced(c: Char) = c.code !in 0x0e00..0x0eff && c.code !in 0x1000..0x109f && c.code !in 0x1780..0x17ff && c.code !in 0x3000..0x9fff && c.code !in 0xff00..0xffef
             val first = text.firstOrNull() ?: return false
-            return before != null && (before.isLetterOrDigit() || before in ".,!?;:)]}…%") && spaced(before) && first.isLetterOrDigit() && spaced(first)
+            // An emoji is two halves here, and may end in the sign that makes it colorful.
+            val emoji = before != null && (before.isLowSurrogate() || before.code in 0x2600..0x27bf || before == '\uFE0F')
+            return before != null && (before.isLetterOrDigit() || emoji || before in ".,!?;:)]}…%") && spaced(before) && first.isLetterOrDigit() && spaced(first)
         }
     }
 }

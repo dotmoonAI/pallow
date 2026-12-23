@@ -221,7 +221,8 @@ async fn insert(app: AppHandle, state: State<'_, App>, text: String) -> Reply<()
 /// Whether this text would run into the letter in front of it. Languages without spaces don't need one.
 fn sticks(before: Option<char>, text: &str) -> bool {
     let spaced = |c: char| !matches!(c as u32, 0x0e00..=0x0eff | 0x1000..=0x109f | 0x1780..=0x17ff | 0x3000..=0x9fff | 0xff00..=0xffef);
-    before.is_some_and(|c| (c.is_alphanumeric() || ".,!?;:)]}…%".contains(c)) && spaced(c)) && text.chars().next().is_some_and(|c| c.is_alphanumeric() && spaced(c))
+    let emoji = |c: char| matches!(c as u32, 0x2600..=0x27bf | 0xfe0f | 0x1f000..=0x1ffff);
+    before.is_some_and(|c| (c.is_alphanumeric() || emoji(c) || ".,!?;:)]}…%".contains(c)) && spaced(c)) && text.chars().next().is_some_and(|c| c.is_alphanumeric() && spaced(c))
 }
 
 /// The page is done with this take, however it went.
@@ -441,7 +442,7 @@ mod tests {
 
     #[test]
     fn sentences_dont_stick_together() {
-        for (before, text, space) in [(Some('.'), "Then", true), (Some('a'), "b", true), (Some(' '), "Then", false), (None, "Then", false), (Some('('), "Then", false), (Some('a'), ", and", false), (Some('。'), "次", false)] {
+        for (before, text, space) in [(Some('.'), "Then", true), (Some('a'), "b", true), (Some(' '), "Then", false), (None, "Then", false), (Some('('), "Then", false), (Some('a'), ", and", false), (Some('。'), "次", false), (Some('🔥'), "One", true), (Some('\u{fe0f}'), "One", true), (Some('🔥'), "次", false)] {
             assert_eq!(sticks(before, text), space, "{before:?} {text}");
         }
     }

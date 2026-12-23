@@ -38,7 +38,7 @@ const pill = () => inside('pill', `return { o: +document.getElementById('pill').
 /** Where a finger can touch the pill: the smaller of its two windows. */
 const hand = () => sh('dumpsys window windows').split(/Window #\d+ /).filter(w => /^Window\{\S+ \S+ Pallow\}/.test(w)).map(w => w.match(/\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/)?.slice(1).map(Number)).filter(Boolean).sort((a, b) => (a[2] - a[0]) - (b[2] - b[0]))[0];
 /** Where to touch it, once it stands still: it moves up when the box gets another line. */
-const middle = async () => { let was; const [a, b, c, d] = await until('something to touch', () => { const now = hand(), same = now && String(now) === String(was); was = now; return same && now; }); return [Math.round(c - 30 * density), Math.round((b + d) / 2)]; };
+const middle = async () => { let was, since; const [a, b, c, d] = await until('something to touch', () => { const now = hand(); if (!now || String(now) !== String(was)) since = Date.now(); was = now; return now && Date.now() - since > 700 && now; }); return [Math.round(c - 30 * density), Math.round((b + d) / 2)]; };
 const tap = async () => sh(`input tap ${(await middle()).join(' ')}`);
 const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown'));
 const notes = () => String(adb('exec-out', `run-as ${APP} cat files/notes`)).split('\0');
