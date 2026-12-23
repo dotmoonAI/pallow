@@ -2,6 +2,6 @@
 <!-- Lets the test build talk to a test server on this computer, and brings a small app to write into. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:usesCleartextTraffic="true">
-        <activity android:name=".NotesActivity" android:exported="true" android:taskAffinity="notes" android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.DeviceDefault.DayNight" android:label="Notes" />
+        <activity android:name=".NotesActivity" android:exported="true" android:taskAffinity="com.dotmoon.notes" android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.DeviceDefault.DayNight" android:label="Notes" />
     </application>
 </manifest>
