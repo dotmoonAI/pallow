@@ -12,7 +12,6 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.*
 import android.view.WindowManager.LayoutParams
 import android.view.WindowManager.LayoutParams.*
@@ -139,9 +138,7 @@ class PallowService : AccessibilityService(), Host {
     private fun toggle() {
         if (!Pallow.ready) return
         hand?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        if (talking) { talking = false; writing = SystemClock.uptimeMillis(); page?.tell("finish"); return }
-        // The words from before are still on their way into the text. Starting again now would lose them.
-        if (SystemClock.uptimeMillis() - writing < 8000) return
+        if (talking) { talking = false; page?.tell("finish"); return }
         talking = true
         known = null
         page?.tell("start", JSONObject().put("mic", "").put("blends", true))
@@ -173,8 +170,7 @@ class PallowService : AccessibilityService(), Host {
         if (hand.isAttachedToWindow) windowing.updateViewLayout(hand, handAt) else if (hand.parent == null) windowing.addView(hand, handAt)
     }
 
-    private var writing = -8000L
-    fun over() { talking = false; writing = -8000; MainActivity.now?.tell("talking", false) }
+    fun over() { talking = false; MainActivity.now?.tell("talking", false) }
     /** Nothing to see. It waits a while in case the keyboard comes back, and then gives the memory back. */
     fun gone() {
         glass = null
@@ -212,6 +208,8 @@ class PallowService : AccessibilityService(), Host {
     suspend fun insert(said: String) {
         val spot = spot()
         val text = if (spot.selected == null && sticks(spot.before, said)) " $said" else said
+        // What you say next comes after this.
+        known = Spot(null, text.lastOrNull())
         if (direct) inputMethod?.takeIf { it.currentInputStarted }?.currentInputConnection?.let { it.commitText(text, 1, null); return }
         val box = box()
         if (box != null) {

@@ -110,6 +110,11 @@ try {
     const [x, y] = await middle(); sh(`input swipe ${x} ${y} ${x} ${y} 3200`);
     await until('text', () => notes()[0].endsWith('One, two.'));
   });
+  await step('the next one while the first is still being written', async () => {
+    const was = notes()[0]; Object.assign(next, { raw: 'first the bread', clean: 'First the bread.' }); await tap(); await until('words', async () => /bread/.test((await pill()).text));
+    const at = (await middle()).join(' '); Object.assign(next, { raw: 'then the milk', clean: 'Then the milk.' }); sh(`input tap ${at}; input tap ${at}`);
+    await until('the second', async () => /milk/.test((await pill()).text)); await tap(); await until('both', () => notes()[0] === was + ' First the bread. Then the milk.');
+  });
   await step('changing what is selected', async () => {
     sh('input keycombination 113 29'); await wait(500); await take('make it shorter', 'Friday, see you there.');
     await until('text', () => notes()[0] === 'Friday, see you there.'); check('it sent the selection', /meet on Friday/.test(seen.doors.at(-1).selected ?? ''), JSON.stringify(seen.doors.at(-1)));
@@ -133,7 +138,7 @@ try {
   });
   await step('flung away', async () => {
     const [x, y] = await middle(); sh(`input swipe ${x} ${y} ${x - 120 * density | 0} ${y} 180`); await until('it is gone', async () => (await pill()).o === 0);
-    sh('input keyevent 4'); await until('no keyboard', () => !keyboard()); await wait(500); await chat(); await until('it comes with the next keyboard', async () => (await pill()).o > .9);
+    sh('input keyevent 4'); await until('no keyboard', () => !keyboard()); await wait(900); for (let i = 0; i < 4 && !keyboard(); i++) { await chat(); await wait(2000); } await until('it comes with the next keyboard', async () => (await pill()).o > .9);
   });
   await step('on a light phone', async () => {
     sh('cmd uimode night no'); await wait(2500); if (!keyboard()) await chat(); await until('black on light', async () => { const p = await pill(); return p.o > .9 && p.light; }); await wait(700); picture('light');
