@@ -50,8 +50,8 @@ export const server = createServer((q, r) => {
   const parts = [], json = (data, status = 200) => { r.writeHead(status, { 'content-type': 'application/json' }); r.end(JSON.stringify(data)); };
   q.on('data', d => parts.push(d)).on('end', () => {
     const url = new URL(q.url, 'http://x');
-    if (url.pathname === '/auth/v1/authorize') { r.writeHead(302, { location: `${url.searchParams.get('redirect_to')}?code=abc` }); return r.end(); }
-    if (url.pathname === '/auth/v1/token') return json({ access_token: 'a', refresh_token: 'r', expires_in: 3600, user: { email: 'sam@example.com', user_metadata: { full_name: 'Sam Moon' } } });
+    if (url.pathname === '/auth/v1/authorize') { seen.authorize = q.url; r.writeHead(302, { location: `${url.searchParams.get('redirect_to')}?code=abc` }); return r.end(); }
+    if (url.pathname === '/auth/v1/token' && (seen.token = true)) return json({ access_token: 'a', refresh_token: 'r', expires_in: 3600, user: { email: 'sam@example.com', user_metadata: { full_name: 'Sam Moon' } } });
     if (url.pathname === '/notes') { if (q.method === 'POST') { pad.open = true; pad.text = JSON.parse(Buffer.concat(parts)); return json({}); } r.writeHead(200, { 'content-type': 'text/html' }); return r.end(NOTES); }
     if (url.pathname !== '/functions/v1/pallow') return json({}, url.pathname.startsWith('/auth') ? 200 : 404);
     const wish = JSON.parse(Buffer.concat(parts));
@@ -59,7 +59,7 @@ export const server = createServer((q, r) => {
     seen.doors.push(wish);
     if (next.trouble === 'used up') return json({ error: 'used up' }, 429);
     if (next.trouble === 'dead') return json({ error: 'That didn’t work. Try again' }, 502);
-    json({ url: `ws://127.0.0.1:${server.address().port}/line`, hello: { setup: { model: 'pretend' } }, left: next.left, limit: 5000 });
+    json({ url: `ws://${q.headers.host}/line`, hello: { setup: { model: 'pretend' } }, left: next.left, limit: 5000 });
   });
 });
 server.on('upgrade', line);

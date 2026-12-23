@@ -29,9 +29,17 @@ pub fn watch_keys(heard: impl Fn(&str, bool) -> (bool, bool) + 'static) {
         // Windows forgets hooks that answer slowly, so this thread does nothing else, and comes first.
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
         let me = GetModuleHandleW(None).map(|m| HINSTANCE(m.0)).ok();
-        let Ok(_hook) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), me, 0) else { return };
+        let mut held = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), me, 0).ok();
+        // Windows can drop a hook without a word, after sleep or on a slow day. So it takes a new one now and then.
+        SetTimer(None, 0, 15_000, None);
         let mut message = MSG::default();
-        while GetMessageW(&mut message, None, 0, 0).as_bool() { let _ = TranslateMessage(&message); DispatchMessageW(&message); }
+        while GetMessageW(&mut message, None, 0, 0).as_bool() {
+            if message.message == WM_TIMER {
+                if let Ok(new) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), me, 0) { if let Some(old) = held.replace(new) { let _ = UnhookWindowsHookEx(old); } }
+            }
+            let _ = TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
     }
 }
 
@@ -121,6 +129,8 @@ fn see(eyes: Option<&IUIAutomation>) -> Spot {
         if front.is_invalid() { return spot }
         let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
         let known = GetGUIThreadInfo(thread, &mut info).is_ok();
+        // The plain text boxes Windows has always had answer at once.
+        if known && plain(info.hwndFocus, &mut spot) && (spot.password || spot.caret.is_some()) { return spot }
         if let Some(item) = eyes.and_then(|e| e.GetFocusedElement().ok()) {
             spot.password = item.CurrentIsPassword().is_ok_and(|p| p.as_bool());
             if spot.password { return spot }
@@ -154,6 +164,27 @@ fn see(eyes: Option<&IUIAutomation>) -> Spot {
         if spot.caret.is_none() { spot.caret = said_caret(if known && !info.hwndFocus.is_invalid() { info.hwndFocus } else { front }) }
         spot
     }
+}
+
+/// Reads a plain text box. Says whether it was one.
+unsafe fn plain(window: HWND, spot: &mut Spot) -> bool {
+    let mut class = [0u16; 128];
+    let n = GetClassNameW(window, &mut class).max(0) as usize;
+    let class = String::from_utf16_lossy(&class[..n]).to_uppercase();
+    if class != "EDIT" && !class.contains(".EDIT.") { return false }
+    let style = GetWindowLongW(window, GWL_STYLE);
+    if style & ES_PASSWORD != 0 { spot.password = true; return true }
+    let ask = |what: u32, a: usize, b: isize| { let mut out = 0; (SendMessageTimeoutW(window, what, WPARAM(a), LPARAM(b), SMTO_ABORTIFHUNG, 300, Some(&mut out)).0 != 0).then_some(out) };
+    let (mut from, mut to) = (0u32, 0u32);
+    const EM_GETSEL: u32 = 0xB0;
+    let Some(size) = ask(WM_GETTEXTLENGTH, 0, 0).filter(|s| *s < 2_000_000) else { return false };
+    if ask(EM_GETSEL, &mut from as *mut _ as usize, &mut to as *mut _ as isize).is_none() { return false }
+    let mut text = vec![0u16; size + 1];
+    let Some(got) = ask(WM_GETTEXT, text.len(), text.as_mut_ptr() as isize) else { return false };
+    let (from, to) = ((from as usize).min(got), (to as usize).min(got));
+    if style & ES_READONLY == 0 { spot.selected = Some(String::from_utf16_lossy(&text[from.min(to)..to.max(from)]).replace("\r\n", "\n")).filter(|t| !t.trim().is_empty()) }
+    spot.before = String::from_utf16_lossy(&text[from.saturating_sub(2)..from]).chars().last();
+    true
 }
 
 unsafe fn caret_of(range: &IUIAutomationTextRange) -> Option<[i32; 4]> {

@@ -2,6 +2,7 @@
 const PT = {
   // the window is this one sentence, and the words in it are the settings
   'Tap {key} and talk. I hear {language} on {mic}. I know {words}. I start {open}.': 'Aperte {key} e fale. Eu ouço {language} {mic}. Conheço {words}. Começo {open}.',
+  'Tap the bars on your keyboard and talk. I hear {language}. I know {words}.': 'Toque nas barras do teclado e fale. Eu ouço {language}. Conheço {words}.',
   'any language': 'qualquer idioma',
   'your usual mic': 'no microfone de sempre',
   'the names you teach me': 'os nomes que você me ensinar',
@@ -32,6 +33,15 @@ const PT = {
   'I’m listening. Tap again when you’re done.': 'Estou ouvindo. Aperte de novo quando acabar.',
   'It works like this everywhere.': 'Funciona assim em todo lugar.',
   'Asleep until Monday': 'Dormindo até segunda', '{n} more until Monday': 'Mais {n} até segunda',
+  // on a phone
+  'See the two bars? Tap them, and say something.': 'Está vendo as duas barras? Toque nelas e fale alguma coisa.',
+  'To write what you say, I need {micro} and {keyboard}.': 'Para escrever o que você fala, preciso {micro} e {keyboard}.',
+  'your microphone': 'do seu microfone', 'your keyboard': 'do seu teclado',
+  'I only listen after you tap. On your screen I only look at the box you write in, and never at passwords.': 'Só ouço depois do seu toque. Na sua tela, só olho a caixa em que você escreve, e nunca as senhas.',
+  'Is the switch grey?': 'O botão está cinza?', 'Open app info': 'Abrir informações do app',
+  'Phones do that to apps from outside a store. Tap the grey switch once. Then come back, tap here, tap the three dots at the top and choose “Allow restricted settings”.': 'O celular faz isso com apps de fora da loja. Toque uma vez no botão cinza. Depois volte, toque aqui, toque nos três pontinhos lá em cima e escolha “Permitir configurações restritas”.',
+  'Copied. Paste it where you want': 'Copiado. Cole onde quiser',
+  'This phone has no browser.': 'Este celular não tem navegador.',
   // the pill
   'Didn’t catch that': 'Não entendi',
   'Your mic is silent': 'Seu microfone está mudo',

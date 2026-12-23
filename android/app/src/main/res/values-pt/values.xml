@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary">Você fala, ele digita</string>
+    <string name="what_it_does">Mostra duas barras quando o teclado abre. Toque nelas e fale, e o Pallow escreve o que você disse na caixa em que você está. Ele só ouve depois do toque. Ele vê a caixa em que você escreve, para pôr suas palavras lá e mudar o que você selecionou. Ele fica fora das senhas.</string>
+</resources>

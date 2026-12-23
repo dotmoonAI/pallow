@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name" translatable="false">Pallow</string>
+    <string name="summary">You talk, it types</string>
+    <string name="what_it_does">Shows two bars when your keyboard opens. Tap them and talk, and Pallow writes what you said into the box you are in. It only listens after you tap. It sees the box you write in, so it can put your words there and change what you selected. It keeps out of passwords.</string>
+    <color name="black">#000000</color>
+    <style name="Window" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31" xmlns:tools="http://schemas.android.com/tools">@color/black</item>
+    </style>
+</resources>

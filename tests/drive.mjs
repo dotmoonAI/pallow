@@ -130,7 +130,7 @@ await step('emojis', async () => {
   await until('text', () => holds()[0].startsWith('Nice')); await wait(500); check('it became an emoji', holds()[0] === 'Nice work 🔥🔥🔥', holds()[0]);
 });
 await step('trouble says so', async () => {
-  next.trouble = 'used up'; await tap(); await until('the week', async () => /your week/.test((await pill()).text)); await wait(500); await picture(by + '-4-used-up');
+  next.trouble = 'used up'; const doors = seen.doors.length; await tap(); await until('the door', () => seen.doors.length > doors); await until('the week', async () => /your week/.test((await pill()).text)); await wait(500); await picture(by + '-4-used-up');
   await until('gone', async () => (await pill()).o === 0); next.trouble = '';
 });
 await step('not in passwords', async () => {

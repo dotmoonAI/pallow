@@ -6,6 +6,7 @@ import { Bars, clamp, each as each_, both, melt, mix, pause, pour, still, tween 
 import { inPortuguese, keyName, raw, say, speak } from './words.js';
 
 const { invoke } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
+const phone = window.PHONE;
 const $ = id => document.getElementById(id);
 const bars = new Bars([...document.querySelectorAll('.bar')]);
 let level = () => {}, settings, user, autostart, scene = '', turn = 0, week = {};
@@ -22,9 +23,9 @@ const wide = (text, like) => { const w = document.createElement('span'); w.textC
 
 const size = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--size'));
 /** Behind the text, on the right, as tall as your voice. */
-const dancing = t => week.left === 0 ? sleeping(t) : [0, 1].map(i => ({ x: innerWidth - 54 - 47 - (1 - i) * 136, y: innerHeight / 2 + 4, w: 94, h: mix(i ? 170 : 236, innerHeight - 76, bars.dance(t, i)), r: 99, stiff: bars.voice > .05 ? 420 : 170, loose: .62 }));
+const dancing = t => week.left === 0 ? sleeping(t) : phone ? [0, 1].map(i => { const h = mix(i ? 104 : 168, innerHeight * .4, bars.dance(t, i)), x = innerWidth - 24 - 28 - (1 - i) * 78, floor = innerHeight - phone.low - (scene === 'home' ? 62 : 34); if (phone.covered) return gone({ x, y: innerHeight - phone.covered - 40 }); return { x, y: floor - h / 2, w: 56, h, r: 99, stiff: bars.voice > .05 ? 420 : 170, loose: .62 }; }) : [0, 1].map(i => ({ x: innerWidth - 54 - 47 - (1 - i) * 136, y: innerHeight / 2 + 4, w: 94, h: mix(i ? 170 : 236, innerHeight - 76, bars.dance(t, i)), r: 99, stiff: bars.voice > .05 ? 420 : 170, loose: .62 }));
 /** Nothing left this week, so they lie down until Monday. */
-const sleeping = t => [0, 1].map(i => ({ x: innerWidth - 54 - (i ? 85 : 118), y: innerHeight - 150 - (1 - i) * 112 - Math.sin(t * 1.3 - i * .7) * 4, w: (i ? 170 : 236) + Math.sin(t * 1.3 - i * .7) * 7, h: 94, r: 99, stiff: 60, loose: .8 }));
+const sleeping = t => phone ? [0, 1].map(i => ({ x: innerWidth - 24 - (i ? 52 : 84), y: innerHeight - phone.low - 74 - (1 - i) * 68 - Math.sin(t * 1.3 - i * .7) * 3, w: (i ? 104 : 168) + Math.sin(t * 1.3 - i * .7) * 5, h: 56, r: 99, stiff: 60, loose: .8 })) : [0, 1].map(i => ({ x: innerWidth - 54 - (i ? 85 : 118), y: innerHeight - 150 - (1 - i) * 112 - Math.sin(t * 1.3 - i * .7) * 4, w: (i ? 170 : 236) + Math.sin(t * 1.3 - i * .7) * 7, h: 94, r: 99, stiff: 60, loose: .8 }));
 const cursor = (x, y, on = true) => ({ x, y, w: 7, h: size() * .86, r: 99, stiff: 420, loose: .74, o: on ? 1 : 0 });
 const gone = near => ({ x: near.x, y: near.y, w: 0, h: 0, stiff: 380, loose: 1 });
 /** The l's of the name on the first screen. */
@@ -52,14 +53,23 @@ const languageName = code => {
   const name = new Intl.DisplayNames(inPortuguese() ? 'pt-BR' : 'en', { type: 'language', languageDisplay: 'dialect' }).of(several ? code : code.split('-')[0]);
   return name;
 };
-const picks = { key: press, language: pickLanguage, mic: pickMic, words: teach, open: flip };
+const picks = { micro: () => invoke('allow', { what: 'mic' }), keyboard: () => invoke('allow', { what: 'keyboard' }), key: press, language: pickLanguage, mic: pickMic, words: teach, open: flip };
 function write() {
-  const now = choice(), out = $('sentence');
+  const out = $('sentence');
+  compose(out, phone ? 'Tap the bars on your keyboard and talk. I hear {language}. I know {words}.' : 'Tap {key} and talk. I hear {language} on {mic}. I know {words}. I start {open}.', choice(), 'home');
+  // As big as fits, with room left to try it.
+  for (let s = phone ? 64 : 60; s >= 34; s -= 2) { document.documentElement.style.setProperty('--size', s + 'px'); if (phone ? out.scrollWidth <= out.clientWidth && ![...out.querySelectorAll('.dot')].some(d => d.offsetTop > d.previousElementSibling.offsetTop + 9) && out.offsetHeight < innerHeight - phone.top - phone.low - 210 - s * 2.4 : out.offsetHeight < innerHeight - 150 - s * 2.6) break; }
+  trim(out);
+}
+/** The line under a word ends where the word does. */
+function trim(out) { for (const w of words(out)) { const next = w.nextElementSibling; if (next && w.parentNode.className === 'pick' && next.offsetTop > w.offsetTop + 9) w.textContent = w.textContent.trimEnd(); } }
+/** A sentence with words in it that you can pick. */
+function compose(out, text, now, where) {
   out.replaceChildren();
-  for (const [i, piece] of raw('Tap {key} and talk. I hear {language} on {mic}. I know {words}. I start {open}.').split(/\{(\w+)\}/).entries()) {
+  for (const [i, piece] of raw(text).split(/\{(\w+)\}/).entries()) {
     if (i % 2 === 0) { for (const [n, part] of piece.split(/( )/).entries()) if (part === ' ') out.append(' '); else if (part) { const w = document.createElement('span'); w.className = 'w'; w.textContent = part; if (!n && /^[.,]/.test(part)) { const pick = out.lastElementChild; const glue = document.createElement('span'); glue.style.whiteSpace = 'nowrap'; const end = pick.lastElementChild; w.style.color = 'var(--soft)'; pick.dataset.end = ''; end.after(w); w.classList.add('dot'); } else out.append(w); } continue; }
     const pick = document.createElement('span');
-    Object.assign(pick, { className: 'pick', tabIndex: 0, onclick: () => scene === 'home' && picks[piece](pick) });
+    Object.assign(pick, { className: 'pick', tabIndex: 0, onclick: () => scene === where && picks[piece](pick) });
     Object.assign(pick.dataset, { is: piece });
     pick.setAttribute('role', 'button');
     split(now[piece], pick);
@@ -68,10 +78,6 @@ function write() {
     pick.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } };
     out.append(pick);
   }
-  // As big as fits, with room left to try it.
-  for (let s = 60; s >= 34; s -= 2) { document.documentElement.style.setProperty('--size', s + 'px'); if (out.offsetHeight < innerHeight - 150 - s * 2.6) break; }
-  // The line under a word ends where the word does.
-  for (const w of words(out)) { const next = w.nextElementSibling; if (next && w.parentNode.className === 'pick' && next.offsetTop > w.offsetTop + 9) w.textContent = w.textContent.trimEnd(); }
 }
 /** The line under a word grows until it holds the word. */
 function swell(pick, to) {
@@ -86,7 +92,7 @@ const bare = pick => [...pick.querySelectorAll('.w:not(.dot)')].map(w => w.textC
 // ---------- going from one scene to the next ----------
 
 function show(name) {
-  for (const s of ['tale', 'lesson', 'door', 'home', 'list', 'press', 'known']) $(s).hidden = s !== name;
+  for (const s of ['tale', 'lesson', 'allow', 'door', 'home', 'list', 'press', 'known']) $(s).hidden = s !== name;
   scene = name;
   $('foot').hidden = name !== 'home';
 }
@@ -133,7 +139,7 @@ async function home(changed, from) {
     await pause(420);
     if (!pick.matches(':hover')) swell(pick, .05);
   }
-  if (my === turn) { $('try').focus({ preventScroll: true }); here(); }
+  if (my === turn && !phone) { $('try').focus({ preventScroll: true }); here(); }
 }
 
 // ---------- picking from a list ----------
@@ -151,7 +157,7 @@ async function choose(pick, name, all, current, done) {
     list.replaceChildren(gap(), ...shown.map((o, n) => {
       const b = document.createElement('button');
       b.textContent = o.name; b.dataset.n = n + 1;
-      b.onpointermove = () => { at = n; };
+      if (!phone) b.onpointermove = () => { at = n; };
       b.onclick = () => take(n);
       return b;
     }), gap());
@@ -161,6 +167,8 @@ async function choose(pick, name, all, current, done) {
   show('list'); fill(); see();
   // Far from the middle they fade. The one you are on is lit, and the cursor sits next to it.
   let lit = shown.map(() => 0), born = null;
+  // With a finger you turn the list, and the one in the middle is it.
+  if (phone) list.onscroll = () => { let near = 1e9; buttons().forEach((b, n) => { const r = b.getBoundingClientRect(), far = Math.abs(r.top + r.height / 2 - innerHeight / 2); if (far < near) { near = far; at = n; } }); };
   const stop = each_(ms => {
     born ??= ms;
     const mid = innerHeight / 2;
@@ -179,7 +187,7 @@ async function choose(pick, name, all, current, done) {
     const one = cursor(x, y, Math.abs(bars.all[0].v.y ?? 0) > 30 || t * 1.9 % 2 < 1.25);
     return [one, gone(bars.all[0])];
   };
-  const end = () => { stop(); removeEventListener('keydown', key, true); $('name').onclick = null; };
+  const end = () => { stop(); list.onscroll = null; removeEventListener('keydown', key, true); $('name').onclick = null; };
   async function take(n) {
     if (my !== turn) return;
     const o = shown[n], b = buttons()[n];
@@ -402,28 +410,30 @@ async function lesson() {
   const my = ++turn, cap = $('cap'), how = $('how'), first = $('first');
   $('name').style.opacity = 0;
   show('lesson');
-  cap.replaceChildren(); split(keyName(settings.key), cap);
+  cap.replaceChildren(); if (!phone) split(keyName(settings.key), cap);
   first.value = ''; $('later').textContent = say('Later');
   const tell = async text => { await tween(160, k => { how.style.opacity = 1 - k; }, { of: how }); how.textContent = text; tween(600, k => { how.style.opacity = k; how.style.transform = `translateY(${(1 - k) * 14}px)`; }, { of: how }); };
   let down = 0, pulse = 0;
   const w = Math.max(230, wide(keyName(settings.key), cap) + 120);
   // The key moves a little now and then, as if to say: this one.
   const asKey = t => { pulse = down || Math.max(0, Math.sin(t * 2.6)) ** 14 * .5; return [{ x: innerWidth / 2, y: 218 + pulse * 13, w: w - pulse * 12, h: 208 - pulse * 34, r: 46, stiff: 360, loose: .58 }, gone({ x: innerWidth / 2, y: 320 })]; };
-  const rest = () => { bars.part = asKey; pour(words(cap), { wait: 160, gap: 60 }); tell(say('Tap it, and say something.')); };
+  const rest = () => { if (phone) { bars.part = () => [0, 1].map(() => gone({ x: innerWidth - 60, y: innerHeight * .55 })); return tell(say('See the two bars? Tap them, and say something.')); } bars.part = asKey; pour(words(cap), { wait: 160, gap: 60 }); tell(say('Tap it, and say something.')); };
   rest();
   tween(600, k => { $('later').style.opacity = k; }, { wait: 1200, of: $('later') });
   first.focus();
+  if (phone) invoke('keyboard');
   await new Promise(done => {
     pressing = on => { down = on ? 1 : 0; };
     heard = on => {
       if (my !== turn) return;
-      if (on) { down = 0; melt(words(cap)); bars.part = dancing; bars.energy = 1.2; tell(say('I’m listening. Tap again when you’re done.')); }
+      if (on) { down = 0; melt(words(cap)); if (!phone) bars.part = dancing; bars.energy = 1.2; tell(say('I’m listening. Tap again when you’re done.')); }
       else setTimeout(() => { if (my === turn && !first.value) rest(); }, 700);
     };
     taught = async () => { bars.energy = 1.2; await tell(say('It works like this everywhere.')); await pause(2600); done(); };
     $('later').onclick = done;
+    if (phone) first.oninput = () => { if (first.value.trim().length > 2 && !first.value.startsWith(' ')) { clearTimeout(first.wait); first.wait = setTimeout(() => { if (my === turn) taught(); }, 700); } };
   });
-  taught = heard = pressing = () => {};
+  taught = heard = pressing = () => {}; first.oninput = null; first.blur();
   if (my !== turn) return;
   const all = [how, first, $('later')], was = all.map(e => +(getComputedStyle(e).opacity));
   await Promise.all([melt(words(cap)), tween(260, k => all.forEach((e, i) => { e.style.opacity = was[i] * (1 - k); }))]);
@@ -440,7 +450,45 @@ async function begin() {
   if (!user) return greet();
   await teachAndGo();
 }
-async function teachAndGo() { if (!now.blocked) await lesson(); set('met', true); home(); }
+async function teachAndGo() { if (phone && !(phone.allowed?.mic && phone.allowed?.keyboard)) await letIn(); if (!now.blocked) await lesson(); set('met', true); home(); }
+/** A phone asks before an app may hear you or write for you. The sentence says what for, and each word lights up once you said yes. */
+async function letIn() {
+  const my = ++turn, need = $('need'), why = $('why'), stuck = $('stuck');
+  title();
+  show('allow');
+  compose(need, 'To write what you say, I need {micro} and {keyboard}.', { micro: say('your microphone'), keyboard: say('your keyboard') }, 'allow');
+  trim(need);
+  bars.part = dancing; bars.energy = .8;
+  const pick = name => need.querySelector(`[data-is=${name}]`);
+  // Only a yes from Android fills a word.
+  for (const p of need.querySelectorAll('.pick')) p.onpointerenter = p.onpointerleave = p.onfocus = p.onblur = null;
+  why.textContent = say('I only listen after you tap. On your screen I only look at the box you write in, and never at passwords.');
+  let grey = false;
+  stuck.textContent = say('Is the switch grey?');
+  stuck.onclick = () => {
+    if (grey) return invoke('allow', { what: 'info' });
+    grey = true;
+    why.textContent = say('Phones do that to apps from outside a store. Tap the grey switch once. Then come back, tap here, tap the three dots at the top and choose “Allow restricted settings”.');
+    stuck.textContent = say('Open app info');
+  };
+  tween(600, k => { why.style.opacity = stuck.style.opacity = k; }, { wait: 700, of: why });
+  await pour(words(need), { gap: 34 });
+  await new Promise(done => {
+    let had = {};
+    let_ = all => {
+      if (my !== turn) return;
+      for (const [is, name] of [['mic', 'micro'], ['keyboard', 'keyboard']]) if (!!all[is] !== !!had[is]) { swell(pick(name), all[is] ? 1 : .05); bars.energy = 1.4; }
+      had = all;
+      if (all.mic && all.keyboard) setTimeout(done, 900);
+    };
+    let_(phone.allowed ?? {});
+  });
+  let_ = () => {};
+  if (my !== turn) return new Promise(() => {});
+  tween(200, k => { why.style.opacity = stuck.style.opacity = 1 - k; }, { of: why });
+  await melt(words(need));
+}
+let let_ = () => {};
 /** Only worth a word when it is nearly over. */
 async function count() {
   week = await invoke('left').catch(() => null) ?? {};
@@ -454,7 +502,7 @@ async function enter() {
   pa.style.filter = ow.style.filter = '';
   $('who').textContent = user.name || user.email;
   count();
-  if (settings.met) home(); else teachAndGo();
+  if (settings.met && !(phone && !(phone.allowed?.mic && phone.allowed?.keyboard))) home(); else if (settings.met) { await letIn(); home(); } else teachAndGo();
 }
 async function signIn(provider) {
   $('trouble').textContent = say('Finish in your browser.');
@@ -502,8 +550,15 @@ function here() {
 $('try').addEventListener('input', () => $('try').classList.toggle('colorful', /\p{Extended_Pictographic}/u.test($('try').value)));
 for (const what of ['selectionchange', 'focusin', 'focusout', 'input']) document.addEventListener(what, () => requestAnimationFrame(here));
 
+if (phone) {
+  listen('allowed', ({ payload }) => { phone.allowed = payload; let_(payload); });
+  // How much of the window the keyboard covers.
+  listen('covered', ({ payload }) => { phone.covered = payload > 90 && payload; document.documentElement.style.setProperty('--kb', payload + 'px'); document.documentElement.classList.toggle('writing', payload > 90 && scene === 'home'); if (scene === 'known') requestAnimationFrame(() => { $('known').scrollTop = 1e6; }); });
+  listen('back', () => { if (['list', 'press', 'known'].includes(scene)) $('name').onclick?.(); else if (scene === 'tale') $('skip').click(); else invoke('close_settings'); });
+}
 const now = await invoke('start');
 ({ settings, user, autostart } = now);
+if (phone) phone.allowed = now.allowed;
 speak(now.portuguese);
 for (const [id, text] of Object.entries({ lead: 'You talk. It types.', google: 'Continue with Google', github: 'Continue with GitHub', out: 'Sign out', again: 'Play the intro' })) $(id).textContent = say(text);
 $('try').placeholder = say('Now say something.');
@@ -515,4 +570,4 @@ await document.fonts.load('600 56px Hanken');
 invoke('shown');
 if (!settings.met) { $('who').textContent = user?.name || user?.email || ''; begin(); }
 else if (!user) greet();
-else { count(); $('who').textContent = user.name || user.email; home(); }
+else { count(); $('who').textContent = user.name || user.email; if (phone && !(phone.allowed.mic && phone.allowed.keyboard)) await letIn(); home(); }

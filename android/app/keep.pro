@@ -1,0 +1,1 @@
+-keepclassmembers class com.dotmoon.pallow.Page$Native { @android.webkit.JavascriptInterface <methods>; }

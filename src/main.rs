@@ -71,6 +71,23 @@ fn pressed(app: &AppHandle, code: &str, down: bool) -> (bool, bool) {
             if let Some(act) = act { perform(&app, act) }
         });
     }
+    let (swallow, mask) = (did.swallow, did.mask);
+    // Whoever asks about a key is waiting for the answer, so everything else happens after it.
+    if did.learned.is_some() || did.act.is_some() || !down {
+        let (app, code) = (app.clone(), code.to_string());
+        let _ = later().send(Box::new(move || react(&app, &code, down, did)));
+    }
+    (swallow, mask)
+}
+fn later() -> &'static std::sync::mpsc::Sender<Box<dyn FnOnce() + Send>> {
+    static LATER: OnceLock<std::sync::mpsc::Sender<Box<dyn FnOnce() + Send>>> = OnceLock::new();
+    LATER.get_or_init(|| {
+        let (tell, hear) = std::sync::mpsc::channel::<Box<dyn FnOnce() + Send>>();
+        std::thread::spawn(move || for job in hear { job() });
+        tell
+    })
+}
+fn react(app: &AppHandle, code: &str, down: bool, did: keys::Did) {
     match did.learned {
         Some(Ok(code)) => { if let Some(tell) = app.state::<App>().learning.lock().unwrap().take() { let _ = tell.send(code); } }
         Some(Err(())) => { let _ = app.emit_to("settings", "wrong-key", ()); }
@@ -79,7 +96,6 @@ fn pressed(app: &AppHandle, code: &str, down: bool) -> (bool, bool) {
     // The settings show the key going down.
     if did.act.is_some() || !down && code == board().lock().unwrap().key { let _ = app.emit_to("settings", "key", down); }
     if let Some(act) = did.act { perform(app, act) }
-    (did.swallow, did.mask)
 }
 
 fn perform(app: &AppHandle, act: Act) {

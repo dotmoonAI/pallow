@@ -1,0 +1,40 @@
+/* The same pages, on a phone. */
+html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#pill { box-shadow: 0 0 0 .5px #8884, 0 2px 9px #0004; }
+:root.phone { --pad: 24px; }
+.phone #close, .phone .grip { display: none; }
+.phone #name { top: calc(var(--top) + 18px); font-size: 23px; padding: 6px 0; }
+.phone #foot { bottom: calc(var(--low) + 18px); font-size: 15px; gap: 20px; }
+.phone #foot button { padding: 8px 0; margin: -8px 0; }
+.phone #home { padding: calc(var(--top) + 78px) var(--pad) calc(var(--low) + 62px); }
+.phone #sentence { max-width: none; }
+.phone #list { padding: 0 var(--pad); -webkit-mask-image: linear-gradient(transparent calc(var(--top) + 54px), #000 calc(var(--top) + 120px)); mask-image: linear-gradient(transparent calc(var(--top) + 54px), #000 calc(var(--top) + 120px)); }
+.phone #list button { white-space: normal; }
+.phone #known { padding: calc(var(--top) + 84px) var(--pad) calc(var(--kb, 0px) + 80px); }
+.phone #known button, .phone #list button { padding: .1em 0; }
+
+/* You write: the sentence makes room, and the bars wait on the keyboard. */
+.phone.writing #home { padding-bottom: calc(var(--kb) + 66px); }
+.phone.writing #sentence, .phone.writing #foot { display: none; }
+.phone.writing #try { margin-top: 0; }
+
+.phone #door h1 { left: calc(var(--pad) - .05em); top: calc(var(--top) + 9vh); font-size: calc((100vw - 2 * var(--pad)) / 2.82); }
+.phone #lead { bottom: calc(var(--low) + 206px); font-size: 40px; line-height: 1.02; left: var(--pad); max-width: 4.4em; }
+.phone #ways { left: var(--pad); right: var(--pad); bottom: calc(var(--low) + 52px); flex-direction: column; font-size: 18px; }
+.phone #ways button { text-align: center; }
+.phone #trouble { left: var(--pad); right: var(--pad); bottom: calc(var(--low) + 16px); text-align: center; }
+
+.phone :is(#line, #ghost) { right: var(--pad); }
+.phone .ramble { top: 34%; font-size: min(50px, 12.4vw); }
+.phone .places { top: 36%; font-size: min(68px, 15.6vw); }
+.phone :is(#under) { bottom: calc(var(--low) + 34px); font-size: 27px; left: var(--pad); }
+.phone :is(#skip, #later) { bottom: auto; top: calc(var(--top) + 14px); padding: 10px 0; font-size: 18px; }
+.phone #cap { display: none; }
+.phone #how { top: calc(var(--top) + 74px); bottom: auto; left: var(--pad); right: var(--pad); font-size: min(48px, 11.6vw); line-height: 1.04; letter-spacing: -.045em; color: #fff; }
+.phone #first { left: var(--pad); right: var(--pad); top: calc(var(--top) + 74px + min(48px, 11.6vw) * 3.5); height: auto; bottom: calc(var(--kb, 0px) + 66px); font-size: min(38px, 9.4vw); color: #8b8b8b; }
+
+/* Letting it in is a sentence too. */
+#allow { padding: calc(var(--top) + 78px) var(--pad) 0; }
+#need { color: var(--soft); font-size: min(58px, 14vw); }
+#fine { position: absolute; left: var(--pad); right: 170px; bottom: calc(var(--low) + 30px); font-size: 16px; line-height: 1.34; font-weight: 500; letter-spacing: -.005em; color: var(--soft); }
+#stuck { color: #fff; padding: 12px 0 4px; font-weight: 600; }
