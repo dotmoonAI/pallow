@@ -17,7 +17,7 @@ async function until(what, ask, ms = 20_000) {
   while (Date.now() < end) { try { if ((last = await ask())) return last; } catch (e) { last = e.message; } await wait(120); }
   throw new Error(`never happened: ${what} (${JSON.stringify(last)})`);
 }
-const step = async (name, go) => { try { await go(); } catch (e) { check(name, false, e.message); try { picture('bad-' + name.replace(/\W+/g, '-')); console.log('       pill:', JSON.stringify(await pill()), 'doors', seen.doors.length); } catch {} } };
+const step = async (name, go) => { try { await go(); } catch (e) { check(name, false, e.message); try { picture('bad-' + name.replace(/\W+/g, '-')); console.log('       pill:', JSON.stringify(await pill()), 'doors', seen.doors.length); } catch {} next.trouble = ''; } };
 /** Looks inside one of the pages, which only the test build allows. */
 async function inside(which, code) {
   adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${sh(`pidof ${APP}`)}`);
@@ -123,7 +123,7 @@ try {
     await until('the bars are back', async () => (await pill()).text === '');
   });
   await step('flung away while it listens', async () => {
-    const was = notes()[0]; next.raw = 'never mind'; await tap(); await until('words', async () => /mind/.test((await pill()).text));
+    const was = notes()[0]; next.trouble = ''; next.raw = 'never mind'; await tap(); await until('words', async () => /mind/.test((await pill()).text));
     const [x, y] = await middle(); sh(`input swipe ${x} ${y} ${x - 120 * density | 0} ${y} 180`);
     await until('it stops', async () => (await pill()).text === ''); await wait(700); check('nothing was written', notes()[0] === was); check('and it stays', (await pill()).o > .9);
   });

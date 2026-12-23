@@ -114,7 +114,7 @@ class PallowService : AccessibilityService(), Host {
                             page.tell("arm")
                             Pallow.scope.launch { Pallow.net.warm() }
                             // Holding it while you talk works too. Then letting go is the end.
-                            waiting = Pallow.scope.launch { delay(320); if (!talking) { holding = true; toggle() } }
+                            waiting = Pallow.scope.launch { delay(HOLD); if (!talking) { holding = true; toggle() } }
                         }
                     }
                     MotionEvent.ACTION_MOVE -> { if (abs(dx) > 14 || abs(dy) > 14) waiting?.cancel(); page.tell("pull", JSONArray(listOf(dx.toDouble(), dy.toDouble()))) }
@@ -123,7 +123,8 @@ class PallowService : AccessibilityService(), Host {
                         page.tell("pull", JSONArray(listOf(0, 0)))
                         when {
                             flung -> fling()
-                            holding -> if (talking) toggle()
+                            // When the phone stutters a quick tap looks long. The finger's own clock knows better.
+                            holding -> if (talking && e.eventTime - e.downTime >= HOLD) toggle()
                             e.actionMasked == MotionEvent.ACTION_UP -> view.performClick()
                             !talking -> page.tell("disarm")
                         }
@@ -138,7 +139,9 @@ class PallowService : AccessibilityService(), Host {
     private fun toggle() {
         if (!Pallow.ready) return
         hand?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        if (talking) { talking = false; page?.tell("finish"); return }
+        if (talking) { talking = false; writing = SystemClock.uptimeMillis(); page?.tell("finish"); return }
+        // The words from before are still on their way into the text. Starting again now would lose them.
+        if (SystemClock.uptimeMillis() - writing < 8000) return
         talking = true
         known = null
         page?.tell("start", JSONObject().put("mic", "").put("blends", true))
@@ -170,7 +173,8 @@ class PallowService : AccessibilityService(), Host {
         if (hand.isAttachedToWindow) windowing.updateViewLayout(hand, handAt) else if (hand.parent == null) windowing.addView(hand, handAt)
     }
 
-    fun over() { talking = false; MainActivity.now?.tell("talking", false) }
+    private var writing = -8000L
+    fun over() { talking = false; writing = -8000; MainActivity.now?.tell("talking", false) }
     /** Nothing to see. It waits a while in case the keyboard comes back, and then gives the memory back. */
     fun gone() {
         glass = null
@@ -229,6 +233,7 @@ class PallowService : AccessibilityService(), Host {
         var now: PallowService? = null; private set
         private const val HIGH = 92
         private const val FLING = 56
+        private const val HOLD = 320L
 
         /** Whether this text would run into the letter in front of it. Languages without spaces don't need one. */
         fun sticks(before: Char?, text: String): Boolean {
