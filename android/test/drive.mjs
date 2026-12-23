@@ -37,7 +37,8 @@ const front = () => sh('dumpsys activity activities | grep topResumedActivity');
 const pill = () => inside('pill', `return { o: +document.getElementById('pill').style.opacity || 0, text: document.getElementById('say').innerText.replace(/\\s+/g, ' ').trim(), light: document.body.classList.contains('light') }`);
 /** Where a finger can touch the pill: the smaller of its two windows. */
 const hand = () => sh('dumpsys window windows').split(/Window #\d+ /).filter(w => /^Window\{\S+ \S+ Pallow\}/.test(w)).map(w => w.match(/\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/)?.slice(1).map(Number)).filter(Boolean).sort((a, b) => (a[2] - a[0]) - (b[2] - b[0]))[0];
-const middle = async () => { const [a, b, c, d] = await until('something to touch', hand); return [Math.round(c - 30 * density), Math.round((b + d) / 2)]; };
+/** Where to touch it, once it stands still: it moves up when the box gets another line. */
+const middle = async () => { let was; const [a, b, c, d] = await until('something to touch', () => { const now = hand(), same = now && String(now) === String(was); was = now; return same && now; }); return [Math.round(c - 30 * density), Math.round((b + d) / 2)]; };
 const tap = async () => sh(`input tap ${(await middle()).join(' ')}`);
 const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown'));
 const notes = () => String(adb('exec-out', `run-as ${APP} cat files/notes`)).split('\0');
@@ -138,7 +139,7 @@ try {
   });
   await step('flung away', async () => {
     const [x, y] = await middle(); sh(`input swipe ${x} ${y} ${x - 120 * density | 0} ${y} 180`); await until('it is gone', async () => (await pill()).o === 0);
-    sh('input keyevent 4'); await until('no keyboard', () => !keyboard()); await wait(900); for (let i = 0; i < 4 && !keyboard(); i++) { await chat(); await wait(2000); } await until('it comes with the next keyboard', async () => (await pill()).o > .9);
+    sh('input keyevent 4'); await until('no keyboard', () => !keyboard()); await wait(900); for (let i = 0; i < 4 && !keyboard(); i++) { if (i) { sh(`input tap ${W * .4 | 0} ${W * .48 | 0}`); await wait(900); } await chat(); await wait(2000); } await until('it comes with the next keyboard', async () => (await pill()).o > .9);
   });
   await step('on a light phone', async () => {
     sh('cmd uimode night no'); await wait(2500); if (!keyboard()) await chat(); await until('black on light', async () => { const p = await pill(); return p.o > .9 && p.light; }); await wait(700); picture('light');
