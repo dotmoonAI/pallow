@@ -42,7 +42,7 @@ const tap = async () => sh(`input tap ${(await middle()).join(' ')}`);
 const keyboard = () => /mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown'));
 const notes = () => String(adb('exec-out', `run-as ${APP} cat files/notes`)).split('\0');
 /** An emulator has no microphone, so the page gets one that hums. */
-const hum = () => until('the pill’s page', () => inside('pill', `navigator.mediaDevices.getUserMedia = async () => { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(), d = a.createMediaStreamDestination(); g.gain.value = .1; o.connect(g).connect(d); o.start(); return d.stream; }; return 1`));
+const hum = () => until('the pill’s page', () => inside('pill', `(window.kept = navigator.mediaDevices).getUserMedia = async () => { if (!window.humming) { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(), d = a.createMediaStreamDestination(); g.gain.value = .1; o.connect(g).connect(d); o.start(); window.humming = d.stream; } return window.humming.clone(); }; return 1`));
 const take = async (raw, clean, shot) => {
   Object.assign(next, { raw, clean });
   await tap(); await until('words', async () => (await pill()).text.includes(raw.split(' ').at(-1)));

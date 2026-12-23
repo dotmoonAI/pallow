@@ -139,6 +139,14 @@ await step('trouble says so', async () => {
   next.trouble = 'used up'; const doors = seen.doors.length; await tap(); await until('the door', () => seen.doors.length > doors); await until('the week', async () => /your week/.test((await pill()).text)); await wait(500); await picture(by + '-4-used-up');
   await until('gone', async () => (await pill()).o === 0); next.trouble = '';
 });
+await step('a microphone that opens and gives nothing', async () => {
+  next.trouble = ''; next.raw = 'can you hear me'; next.clean = 'Can you hear me?';
+  // The page holds on to it, or the browser cleans it up and the real microphone is back.
+  const deaf = times => inside('pill', `const d = window.kept = navigator.mediaDevices, real = d.real ??= d.getUserMedia.bind(d); let left = ${times}; d.getUserMedia = how => left-- > 0 ? new Promise(() => {}) : real(how); return 1`);
+  await deaf(1); await tap(); await until('words after a second try', async () => /hear/.test((await pill()).text)); await tap(); await until('text', () => holds()[0].endsWith('Can you hear me?')); await wait(500);
+  await deaf(2); await tap(); await until('it says so', async () => /No microphone/.test((await pill()).text), 12_000); await until('it left', async () => (await pill()).o === 0);
+  await deaf(0); check('and it goes on after', true);
+});
 await step('not in passwords', async () => {
   await press('ctrl', 'tab'); await wait(400); await tap(); await wait(1100);
   check('it kept out', (await pill()).o === 0 && holds()[1] === '', holds()[1]);

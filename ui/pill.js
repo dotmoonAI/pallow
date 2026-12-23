@@ -66,12 +66,14 @@ function draw(ms, step) {
 const still_ = n => Math.abs(1 - n.on) < .002 && Math.abs(n.w - BARE) < .1 && n.logo > .998 && n.drop === 0 && Math.abs(n.dx) + Math.abs(n.dy) < .1 && ['on', 'w', 'logo', 'dx', 'dy', 'lie'].every(k => Math.abs(speed[k] ?? 0) < .05);
 const wake = () => { stop ??= each(draw); };
 
-function listenIn() {
+function listenIn(again) {
   if (mic) return;
   loudest = sofar = 0;
   const own = mic = new Mic();
   began = performance.now();
   own.early = [];
+  // Sometimes a microphone opens and then gives nothing. It gets a second try, and then you hear about it.
+  setTimeout(() => { if (own !== mic || sofar || phase !== 'talk') return; if (again) return tell(t('No microphone')); hang(); listenIn(true); }, 3000);
   own.open(chosen, (sound, loud) => {
     if (own !== mic) return;
     sofar++;
