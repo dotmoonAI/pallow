@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "cp ui/base.css ui/motion.js ui/say.js ui/hanken-latin.woff2 ui/hanken-latin-ext.woff2 site/",
+  "outputDirectory": "site",
+  "cleanUrls": true
+}

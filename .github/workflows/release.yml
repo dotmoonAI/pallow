@@ -1,0 +1,37 @@
+# Press "Run workflow" to give everyone the newest Pallow. The website's download links always point at the latest one.
+name: Release
+on: workflow_dispatch
+permissions: { contents: write, actions: read }
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: The apps for Windows and Linux, as they were last built
+        run: |
+          mkdir -p ready got
+          for name in Pallow-Windows Pallow-Linux; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=50" --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and (.expired | not))][0].workflow_run.id')
+            gh run download "$run" -n "$name" -D "got/$name"
+          done
+          cp got/Pallow-Windows/*.exe ready/Pallow.exe
+          cp got/Pallow-Linux/*.AppImage ready/Pallow.AppImage
+          cp got/Pallow-Linux/*.deb ready/Pallow.deb
+      - name: The app for Android
+        env: { KEY: "${{ secrets.PALLOW_KEYSTORE }}", PALLOW_KEYSTORE_PASSWORD: "${{ secrets.PALLOW_KEYSTORE_PASSWORD }}" }
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::Add the secrets PALLOW_KEYSTORE and PALLOW_KEYSTORE_PASSWORD first, or phones can't install it."; exit 1; fi
+          printf %s "$KEY" | base64 -d > "$RUNNER_TEMP/pallow.jks"
+          (cd android && PALLOW_KEYSTORE="$RUNNER_TEMP/pallow.jks" ./gradlew --console=plain --no-configuration-cache assembleRelease)
+          cp android/app/build/outputs/apk/release/app-release.apk ready/Pallow.apk
+          rm "$RUNNER_TEMP/pallow.jks"
+      - name: Put it out
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tag="v$version"; gh release view "$tag" > /dev/null 2>&1 && tag="$tag-$(date +%Y%m%d%H%M)"
+          gh release create "$tag" ready/* --latest --title "Pallow $version" --notes "You talk. It types."

@@ -3,3 +3,7 @@ gen/
 tests/pictures/
 tests/form
 tests/*.exe
+site/base.css
+site/motion.js
+site/say.js
+site/*.woff2
