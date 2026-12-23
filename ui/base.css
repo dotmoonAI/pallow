@@ -1,0 +1,8 @@
+@font-face { font-family: Hanken; font-weight: 100 900; src: url(hanken-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20C0, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: Hanken; font-weight: 100 900; src: url(hanken-latin.woff2) format('woff2'); }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+.mark { font-weight: 600; letter-spacing: -.035em; line-height: 1.06; white-space: pre; }
+.mark i { display: inline-flex; gap: .09em; width: .34em; margin: 0 .085em 0 .095em; height: .75em; align-items: flex-end; vertical-align: baseline; }
+.mark b { width: .125em; height: 100%; border-radius: .0625em; background: currentColor; transform-origin: 50% 100%; }
+.mark b + b { transform: scaleY(.84); }

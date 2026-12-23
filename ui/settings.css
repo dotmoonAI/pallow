@@ -1,0 +1,45 @@
+:root { color-scheme: dark; --pad: 54px; --size: 56px; --soft: #8b8b8b; }
+html, body { height: 100%; overflow: hidden; background: #000; }
+body { color: #fff; font: 600 var(--size)/1.06 Hanken, system-ui, sans-serif; letter-spacing: -.045em; user-select: none; -webkit-user-select: none; cursor: default; isolation: isolate; }
+button, textarea, input { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; outline: 0; text-align: left; }
+.grip { position: fixed; inset: 0 0 auto; height: 74px; }
+/* They lie on top of everything, and turn over whatever is under them. */
+.bar { position: fixed; left: 0; top: 0; background: #fff; mix-blend-mode: difference; pointer-events: none; will-change: transform, width, height; z-index: 5; }
+
+#name { position: fixed; left: var(--pad); top: 27px; font-size: 21px; z-index: 2; white-space: nowrap; color: #fff; }
+#name span { letter-spacing: -.02em; }
+#close { position: fixed; top: 21px; right: 24px; width: 34px; height: 34px; display: grid; place-items: center; z-index: 6; mix-blend-mode: difference; }
+#close svg { width: 13px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; transition: transform .4s cubic-bezier(.2, 1.6, .4, 1); }
+#close:hover svg { transform: rotate(90deg); }
+#foot { position: fixed; left: var(--pad); right: var(--pad); bottom: 25px; display: flex; gap: 16px; font-size: 14px; font-weight: 500; letter-spacing: -.005em; color: var(--soft); z-index: 2; }
+#foot button:hover { color: #fff; } #version { margin-left: auto; }
+section { position: absolute; inset: 0; }
+.w { display: inline-block; position: relative; white-space: pre; will-change: transform, opacity; }
+
+#home { padding: 88px var(--pad) 62px; display: flex; flex-direction: column; }
+#sentence { color: var(--soft); max-width: 13.2em; }
+.pick { color: #fff; }
+.pick .w:not(.dot)::after { content: ''; position: absolute; inset: .04em -.5px -.03em; background: #fff; mix-blend-mode: difference; transform: scaleY(var(--up, .05)); transform-origin: 50% 100%; }
+#try { flex: 1; min-height: 0; margin-top: .42em; resize: none; caret-color: #fff; user-select: text; -webkit-user-select: text; cursor: text; scrollbar-width: none; }
+#try::placeholder { color: #4b4b4b; opacity: 1; }
+
+#list { overflow-y: auto; scrollbar-width: none; padding: 0 var(--pad); }
+#list button { display: block; width: max-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .045em 0; }
+#list .none { color: var(--soft); }
+
+#press { display: grid; place-items: center; }
+#ask { font: inherit; font-size: 118px; line-height: .95; text-align: center; padding: 0 40px; }
+
+#known { overflow-y: auto; scrollbar-width: none; padding: 88px var(--pad) 60px; }
+#known button { display: block; width: max-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .03em 0; }
+#known input { width: 100%; caret-color: transparent; user-select: text; -webkit-user-select: text; cursor: text; }
+#known input::placeholder { color: #4b4b4b; opacity: 1; }
+
+#door h1 { position: absolute; left: var(--pad); top: 74px; font: inherit; font-size: 255px; line-height: 1; white-space: nowrap; }
+#door h1 span { display: inline-block; } #door h1 i { display: inline-block; width: .545em; }
+#lead { position: absolute; left: calc(var(--pad) + 4px); bottom: 150px; font-size: 30px; letter-spacing: -.03em; }
+#ways { position: absolute; left: var(--pad); bottom: 66px; display: flex; gap: 10px; font-size: 17px; letter-spacing: -.012em; }
+#ways button { height: 60px; padding: 0 30px; border-radius: 30px; background: #1d1d1d; transition: transform .3s cubic-bezier(.2, 1.4, .4, 1), background .2s; }
+#ways button:first-child { background: #fff; color: #000; } #ways button:hover { background: #333; } #ways button:first-child:hover { background: #dcdcdc; } #ways button:active { transform: scale(.96); }
+#trouble { position: absolute; left: calc(var(--pad) + 4px); bottom: 28px; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--soft); }
+:focus-visible { outline: 2px solid #fff; outline-offset: 4px; } textarea:focus-visible, input:focus-visible { outline: 0; }

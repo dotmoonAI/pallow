@@ -1,0 +1,50 @@
+// Everything Pallow says, in English and Portuguese.
+const PT = {
+  // the window is this one sentence, and the words in it are the settings
+  'Tap {key} and talk. I hear {language} on {mic}. I know {words}. I start {open}.': 'Aperte {key} e fale. Eu ouço {language} {mic}. Conheço {words}. Começo {open}.',
+  'any language': 'qualquer idioma',
+  'your usual mic': 'no microfone de sempre',
+  'the names you teach me': 'os nomes que você me ensinar',
+  '{a} and {b}': '{a} e {b}',
+  '{n} more': 'mais {n}',
+  'with your computer': 'com o computador',
+  'when you ask': 'quando você pedir',
+  'Now say something.': 'Agora fala alguma coisa.',
+  'Language': 'Idioma', 'Microphone': 'Microfone', 'Words': 'Palavras', 'Key': 'Tecla',
+  'Press a key.': 'Aperte uma tecla.',
+  'Not that one.': 'Essa não.',
+  'Add a word': 'Mais uma palavra',
+  'Nothing like that': 'Nada assim',
+  'Remove {word}': 'Tirar {word}',
+  'You talk. It types.': 'Você fala. Ele digita.',
+  'Continue with Google': 'Continuar com o Google',
+  'Continue with GitHub': 'Continuar com o GitHub',
+  'Finish in your browser.': 'Termine no navegador.',
+  'Sign out': 'Sair', 'Close': 'Fechar', 'Back': 'Voltar',
+  'Right Ctrl': 'Ctrl direito', 'Left Ctrl': 'Ctrl esquerdo', 'Right Shift': 'Shift direito', 'Left Shift': 'Shift esquerdo',
+  'Right Alt': 'Alt direito', 'Left Alt': 'Alt esquerdo', 'Right Super': 'Super direito', 'Left Super': 'Super esquerdo',
+  // the pill
+  'Didn’t catch that': 'Não entendi',
+  'Your mic is silent': 'Seu microfone está mudo',
+  'No microphone': 'Sem microfone',
+  'You’re offline': 'Sem internet',
+  'That didn’t work. Try again': 'Não deu certo. Tente de novo',
+  // from the server and the computer
+  'That’s your week used up. I’m back on Monday.': 'Sua semana acabou. Volto na segunda.',
+  'Too many people are talking. Give it a minute.': 'Muita gente falando. Espere um minuto.',
+  'Sign-in failed.': 'Não deu para entrar.',
+  'Sign-in took too long. Try again.': 'Demorou demais. Tente de novo.',
+  'The computer didn’t allow that.': 'O computador não deixou.',
+};
+let portuguese = /^pt/i.test(navigator.language);
+export const speak = yes => { portuguese = yes; document.documentElement.lang = yes ? 'pt-BR' : 'en'; };
+export const raw = text => (portuguese && PT[text]) || text;
+export const say = (text, given = {}) => raw(text).replace(/\{(\w+)\}/g, (_, k) => given[k] ?? '');
+export const inPortuguese = () => portuguese;
+
+/** What a key is called on the keyboard. */
+export function keyName(code) {
+  const side = /^(Control|Shift|Alt|Meta)(Left|Right)$/.exec(code);
+  if (side) return say(`${side[2]} ${{ Control: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Meta: 'Super' }[side[1]]}`);
+  return { CapsLock: 'Caps Lock', ScrollLock: 'Scroll Lock', ContextMenu: 'Menu' }[code] ?? code;
+}

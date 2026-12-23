@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Pallow</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="settings.css">
+<div class="grip" data-tauri-drag-region></div>
+<button id="name" aria-label="Pallow"></button>
+<button id="close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9m0-9l-9 9"/></svg></button>
+<main id="stage">
+  <section id="door" hidden><h1 id="big" aria-label="Pallow"><span>Pa</span><i></i><span>ow</span></h1><p id="lead"></p><div id="ways"><button id="google"></button><button id="github"></button></div><p id="trouble" role="status"></p></section>
+  <section id="home" hidden><p id="sentence"></p><textarea id="try" spellcheck="false" autocomplete="off"></textarea></section>
+  <section id="list" hidden></section>
+  <section id="press" hidden><h2 id="ask" role="status"></h2></section>
+  <section id="known" hidden></section>
+</main>
+<footer id="foot"><span id="who"></span><button id="out"></button><span id="version"></span></footer>
+<div class="bar"></div><div class="bar"></div>
+<script type="module" src="settings.js"></script>
+</html>
