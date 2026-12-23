@@ -6,6 +6,10 @@ import { createServer } from 'node:http';
 export const next = { raw: 'uhm so I think we should uh meet on tuesday no wednesday at three', clean: 'So I think we should meet on Wednesday at 3.', trouble: '', left: 4200 };
 export const seen = { doors: [], bytes: [], starts: 0, ends: 0 };
 
+/** What is in the text box of the page at /notes, and in its password box. */
+export const pad = { open: false, text: ['', ''] };
+const NOTES = `<!DOCTYPE html><meta charset=utf-8><title>Notes</title><style>body{margin:40px;font:21px sans-serif}textarea{display:block;width:90%;height:200px;font:inherit;border:0;outline:0}</style><textarea autofocus></textarea><input type=password><script>const [t,p]=[document.querySelector('textarea'),document.querySelector('input')];const tell=()=>fetch('/notes',{method:'POST',body:JSON.stringify([t.value,p.value])});oninput=tell;tell();addEventListener('keydown',e=>{if(e.key==='Tab'&&e.ctrlKey||e.key==='F2'){e.preventDefault();(document.activeElement===t?p:t).focus()}})</script>`;
+
 const frame = data => {
   const body = Buffer.from(data), head = body.length < 126 ? Buffer.from([0x82, body.length]) : Buffer.from([0x82, 126, body.length >> 8, body.length & 255]);
   return Buffer.concat([head, body]);
@@ -48,6 +52,7 @@ export const server = createServer((q, r) => {
     const url = new URL(q.url, 'http://x');
     if (url.pathname === '/auth/v1/authorize') { r.writeHead(302, { location: `${url.searchParams.get('redirect_to')}?code=abc` }); return r.end(); }
     if (url.pathname === '/auth/v1/token') return json({ access_token: 'a', refresh_token: 'r', expires_in: 3600, user: { email: 'sam@example.com', user_metadata: { full_name: 'Sam Moon' } } });
+    if (url.pathname === '/notes') { if (q.method === 'POST') { pad.open = true; pad.text = JSON.parse(Buffer.concat(parts)); return json({}); } r.writeHead(200, { 'content-type': 'text/html' }); return r.end(NOTES); }
     if (url.pathname !== '/functions/v1/pallow') return json({}, url.pathname.startsWith('/auth') ? 200 : 404);
     const wish = JSON.parse(Buffer.concat(parts));
     if (!wish.take) return json({ left: next.left, limit: 5000 });

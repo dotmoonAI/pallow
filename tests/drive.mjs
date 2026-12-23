@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { next, seen, server } from './server.mjs';
+import { next, pad, seen, server } from './server.mjs';
 
 const app = process.argv[2], PICTURES = process.env.PICTURES || 'tests/pictures', PYTHON = process.env.PYTHON || 'python3';
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -16,96 +16,126 @@ mkdirSync(data);
 writeFileSync(join(data, 'session'), 'r');
 writeFileSync(join(data, 'settings.json'), JSON.stringify({ met: true, words: ['DotMoon'] }));
 
+const win = process.platform === 'win32', by = process.env.LOOK || 'dark';
 const x = (...a) => String(execFileSync('xdotool', a)).trim();
-const picture = name => execFileSync('import', ['-window', 'root', `${PICTURES}/${name}.png`]);
-const inside = (window, code) => new Promise((yes, no) => {
-  const line = connect(9222, '127.0.0.1', () => line.end(`${window}\n${code}`));
-  let said = '';
-  line.on('data', d => said += d).on('error', no).on('end', () => { try { const a = JSON.parse(said); a?.error ? no(new Error(a.error)) : yes(a?.ok); } catch { no(new Error('no answer: ' + said)); } });
-});
+// On Windows a small program of our own presses the keys. On Linux the numbers matter: by name, xdotool presses the left Ctrl too.
+const hand = win && spawn(resolve('tests/hand.exe'), { stdio: ['pipe', 'pipe', 'inherit'] });
+const KEYS = win ? { right: 0xA3, a: 0x41, ctrl: 0xA2, tab: 9, back: 8, escape: 27 } : { right: 105, a: 38, ctrl: 37, tab: 23, back: 22, escape: 'Escape' };
+const answers = [];
+if (win) { let held = ''; hand.stdout.on('data', d => { held += d; for (let at; (at = held.indexOf('\n')) >= 0; held = held.slice(at + 1)) answers.shift()?.(held.slice(0, at).trim()); }); }
+const order = (...a) => new Promise(done => { answers.push(done); hand.stdin.write(a.join(' ') + '\n'); });
+const down = k => win ? order('down', KEYS[k]) : x('keydown', String(KEYS[k])), up = k => win ? order('up', KEYS[k]) : x('keyup', String(KEYS[k]));
+const press = async (...keys) => { for (const k of keys) await down(k); await wait(20); for (const k of keys.reverse()) await up(k); };
+const picture = name => win ? order('picture', resolve(PICTURES, name + '.png')) : execFileSync('import', ['-window', 'root', `${PICTURES}/${name}.png`]);
+const pages = {};
+/** Runs this in one of Pallow's pages. Windows has a door for that built in, on Linux the test version brings its own. */
+const inside = async (window, code) => {
+  if (!win) return new Promise((yes, no) => {
+    const line = connect(9222, '127.0.0.1', () => line.end(`${window}\n${code}`));
+    let said = '';
+    line.on('data', d => said += d).on('error', no).on('end', () => { try { const a = JSON.parse(said); a?.error ? no(new Error(a.error)) : yes(a?.ok); } catch { no(new Error('no answer: ' + said)); } });
+  });
+  if (pages[window]?.socket.readyState !== 1) {
+    const tab = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(t => t.url.includes(window + '.html')), socket = new WebSocket(tab.webSocketDebuggerUrl), waiting = new Map();
+    await new Promise((yes, no) => { socket.onopen = yes; socket.onerror = no; });
+    socket.onmessage = ({ data }) => { const m = JSON.parse(data); waiting.get(m.id)?.(m); };
+    pages[window] = { socket, waiting, n: 0 };
+  }
+  const page = pages[window], id = ++page.n;
+  const { result } = await new Promise(yes => { page.waiting.set(id, yes); page.socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: `(async()=>{${code}\n})()`, awaitPromise: true, returnByValue: true } })); });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description);
+  return result.result.value;
+};
 const until = async (what, ask, ms = 6000) => { const from = Date.now(); for (;;) { let got; try { got = await ask(); } catch {} if (got) return got; if (Date.now() - from > ms) throw new Error('never happened: ' + what); await wait(40); } };
-const holds = () => readFileSync(out, 'utf8').split('\0');
-let bad = 0;
+const holds = () => by === 'edge' ? pad.text : readFileSync(out, 'utf8').replace(/\r/g, '').split('\0');
+let bad = 0, ended = false;
 const check = (name, ok, more = '') => { console.log(ok ? '  ok  ' : ' BAD  ', name, ok ? '' : more); if (!ok) bad++; };
-let ended = false;
-const step = async (name, go) => { if (ended) return; try { await go(); } catch (e) { check(name, false, e.message); picture('bad-' + name.replace(/\W+/g, '-')); x('key', 'Escape'); await wait(800); } };
+const step = async (name, go) => { if (ended) return; try { await go(); } catch (e) { check(name, false, e.message); await picture(`${by}-bad-${name.replace(/\W+/g, '-')}`); await press('escape'); await wait(800); } };
 const film = process.env.FILM && spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '30', '-video_size', '1280x800', '-i', process.env.DISPLAY, '-c:v', 'libx264', '-qp', '14', '-preset', 'ultrafast', process.env.FILM], { stdio: ['pipe', 'inherit', 'inherit'] });
 
-const notes = spawn(PYTHON, [resolve('tests/form.py'), out, process.env.LOOK || 'dark'], { stdio: 'inherit' });
-await until('the notes', () => x('search', '--name', '^Notes$'), 15000);
-const run = spawn(app, ['--quiet'], { env: { ...process.env, XDG_DATA_HOME: home, PALLOW_URL: `http://127.0.0.1:${server.address().port}`, LANG: 'en_US.UTF-8' }, stdio: 'inherit' });
+const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', at = `http://127.0.0.1:${server.address().port}`;
+const notes = by === 'edge' ? spawn(edge, [`--app=${at}/notes`, `--user-data-dir=${join(home, 'edge')}`, '--no-first-run', '--window-size=760,460', '--window-position=200,150'])
+  : win ? spawn(resolve('tests/form.exe'), [out, by]) : spawn(PYTHON, [resolve('tests/form.py'), out, by], { stdio: 'inherit' });
+await until('the notes', () => { holds(); return by !== 'edge' || pad.open; }, 25000);
+const env = { ...process.env, PALLOW_URL: at, ...(win ? { APPDATA: home } : { XDG_DATA_HOME: home, LANG: 'en_US.UTF-8' }) };
+const run = spawn(app, ['--quiet'], { env, stdio: 'inherit' });
 run.on('exit', code => { if (!ended) { ended = true; check('it stayed open', false, `it ended with ${code}`); } });
-await until('the app', () => { if (ended) process.exit(1); return inside('pill', 'return document.fonts.status === "loaded" && 1'); }, 20000);
-console.log('       the pill has', await inside('pill', 'return [innerWidth, innerHeight].join()'));
-const window = x('search', '--name', '^Notes$').split('\n')[0];
-x('windowactivate', '--sync', window); await wait(700);
-// By its number: by its name, xdotool presses the left one too.
-const RIGHT = '105';
-const tap = () => x('key', RIGHT), pill = () => inside('pill', `return { o: +document.getElementById('pill').style.opacity || 0, text: document.getElementById('say').innerText.replace(/\\s+/g, ' ').trim(), light: document.body.classList.contains('light'), left: document.getElementById('pill').getBoundingClientRect().left }`);
-const clear = async () => { x('key', 'ctrl+a'); x('key', 'BackSpace'); await until('empty', () => holds()[0] === ''); };
+await until('the app', () => { if (ended) process.exit(1); return inside('pill', 'return document.fonts.status === "loaded" && 1'); }, 25000);
+if (win) await order('front', 'Notes'); else x('windowactivate', '--sync', x('search', '--name', '^Notes$').split('\n')[0]);
+await wait(700);
+if (win) await order('copy', 'mine');
+const tap = () => press('right'), pill = () => inside('pill', `return { o: +document.getElementById('pill').style.opacity || 0, text: document.getElementById('say').innerText.replace(/\\s+/g, ' ').trim(), light: document.body.classList.contains('light'), at: document.body.dataset.at }`);
+const clear = async () => { await press('ctrl', 'a'); await press('back'); await until('empty', () => holds()[0] === ''); };
 
 await step('a tap starts it and a tap ends it', async () => {
-  const from = Date.now(); tap();
+  const from = Date.now(); await tap();
   await until('the pill', async () => (await pill()).o > .9);
   console.log('       seen after', Date.now() - from, 'ms');
-  await until('words', async () => /tuesday/.test((await pill()).text)); picture('1-listening');
-  const end = Date.now(); tap();
+  await until('words', async () => /tuesday/.test((await pill()).text)); await picture(by + '-1-listening');
+  const end = Date.now(); await tap();
   await until('text', () => holds()[0].includes(next.clean));
   console.log('       written', Date.now() - end, 'ms after the tap'); await wait(500);
   check('it wrote the clean words', holds()[0] === next.clean, holds()[0]);
   check('the pill left', (await pill()).o === 0);
-  check('white on a dark app', process.env.LOOK === 'light' ? (await pill()).light : !(await pill()).light);
+  check('white on dark, black on light', (await pill()).light === (by !== 'dark'));
+  check('it sits at the cursor', (await pill()).at !== 'none');
   check('it knows my words', seen.doors[0].words[0] === 'DotMoon');
 });
 await step('holding works too, and it puts a space', async () => {
   next.raw = 'and tell marcus'; next.clean = 'And tell Marcus.';
-  x('keydown', RIGHT); await until('words', async () => /marcus/.test((await pill()).text)); x('keyup', RIGHT);
+  await down('right'); await until('words', async () => /marcus/.test((await pill()).text)); await up('right');
   await until('text', () => holds()[0].endsWith('And tell Marcus.')); await wait(500);
   check('a space in between', holds()[0].endsWith('3. And tell Marcus.'), holds()[0]);
 });
 await step('a shortcut is just a shortcut', async () => {
   const doors = seen.doors.length;
-  x('keydown', RIGHT); x('key', 'a'); x('keyup', RIGHT); await wait(700);
+  await down('right'); await press('a'); await up('right'); await wait(700);
   check('nothing started', seen.doors.length === doors && (await pill()).o === 0);
 });
+if (win) await step('the clipboard', async () => { const has = await order('paste'); check('it has what I copied', has === 'mine', has); });
 await step('changing what is selected', async () => {
   next.raw = 'make it shorter'; next.clean = 'Wednesday at 3. Marcus too.';
-  tap(); await until('words', async () => /shorter/.test((await pill()).text)); picture('2-changing'); tap();
+  await tap(); await until('words', async () => /shorter/.test((await pill()).text)); await picture(by + '-2-changing'); await tap();
   await until('text', () => holds()[0] === next.clean); await wait(500);
   check('it sent the selection', /So I think/.test(seen.doors.at(-1).selected ?? ''), JSON.stringify(seen.doors.at(-1)));
 });
 await step('escape', async () => {
-  next.raw = 'never mind this'; const from = Date.now(); tap(); await until('the pill', async () => (await pill()).o > .9); console.log('       seen after', Date.now() - from, 'ms'); await until('words', async () => /never/.test((await pill()).text));
-  x('key', 'Escape'); await until('gone', async () => (await pill()).o === 0); await wait(300);
+  next.raw = 'never mind this'; const from = Date.now(); await tap(); await until('the pill', async () => (await pill()).o > .9); console.log('       seen after', Date.now() - from, 'ms'); await until('words', async () => /never/.test((await pill()).text));
+  await press('escape'); await until('gone', async () => (await pill()).o === 0); await wait(300);
   check('nothing was written', holds()[0] === 'Wednesday at 3. Marcus too.', holds()[0]);
 });
 await step('a line that breaks', async () => {
   await clear(); Object.assign(next, { raw: 'one two three four five six', clean: 'One, two, three, four, five, six.', trouble: 'busy' });
-  const doors = seen.doors.length; tap(); await until('words', async () => /six/.test((await pill()).text), 9000); tap();
+  const doors = seen.doors.length; await tap(); await until('words', async () => /six/.test((await pill()).text), 9000); await tap();
   await until('text', () => holds()[0] === next.clean); await wait(500);
   check('the same take twice', seen.doors.length === doors + 2 && seen.doors.at(-1).take === seen.doors.at(-2).take);
 });
 await step('a long one, in letters from everywhere', async () => {
   await clear(); next.raw = Array(9).fill('então amanhã às nove a gente vê').join(' '); next.clean = 'Então, amanhã às 9 a gente vê. 日本語 “ok” 🌙\nE pronto.';
-  tap(); await until('words', async () => (await pill()).text.split(' ').length > 55, 12000); picture('3-long'); tap();
+  await tap(); await until('words', async () => (await pill()).text.split(' ').length > 55, 12000); await picture(by + '-3-long'); await tap();
   await until('text', () => holds()[0].includes('pronto.')); await wait(500); check('every letter', holds()[0] === next.clean, JSON.stringify(holds()[0]));
 });
+await step('emojis', async () => {
+  await clear(); next.raw = 'nice work three fire emojis'; next.clean = 'Nice work, three fire emojis.';
+  await tap(); await until('words', async () => /emojis/.test((await pill()).text)); await tap();
+  await until('text', () => holds()[0].startsWith('Nice')); await wait(500); check('it became an emoji', holds()[0] === 'Nice work 🔥🔥🔥', holds()[0]);
+});
 await step('trouble says so', async () => {
-  next.trouble = 'used up'; tap(); await until('the week', async () => /your week/.test((await pill()).text)); await wait(500); picture('4-used-up');
+  next.trouble = 'used up'; await tap(); await until('the week', async () => /your week/.test((await pill()).text)); await wait(500); await picture(by + '-4-used-up');
   await until('gone', async () => (await pill()).o === 0); next.trouble = '';
 });
 await step('not in passwords', async () => {
-  x('key', 'ctrl+Tab'); await wait(400); tap(); await wait(1100);
+  await press('ctrl', 'tab'); await wait(400); await tap(); await wait(1100);
   check('it kept out', (await pill()).o === 0 && holds()[1] === '', holds()[1]);
-  x('key', 'ctrl+Tab'); await wait(300);
+  await press('ctrl', 'tab'); await wait(300);
 });
 await step('the window', async () => {
-  spawn(app, [], { env: { ...process.env, XDG_DATA_HOME: home }, stdio: 'inherit' });
-  await until('the window', () => x('search', '--name', '^Pallow$'), 9000);
-  await wait(2600); picture('5-window');
+  spawn(app, [], { env, stdio: 'inherit' });
+  await until('the window', () => inside('settings', 'return document.fonts.status === "loaded" && document.body.textContent.includes("Ctrl")'), 12000);
+  await wait(2600); await picture(by + '-5-window');
 });
 ended = true;
 console.log(bad ? `${bad} went wrong` : 'All good.');
 if (film) { film.stdin.write('q'); await new Promise(r => film.on('close', r)); }
-run.kill(); notes.kill(); server.close();
+run.kill(); notes.kill(); hand?.kill?.(); server.close();
 process.exit(bad ? 1 : 0);

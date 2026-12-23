@@ -8,4 +8,4 @@ body.light { --ink: #fff; --paper: #000; }
 #say { position: absolute; left: 0; top: 8px; display: flex; height: 22px; white-space: pre; }
 .t { position: relative; flex: none; height: 22px; will-change: width; } .t span { position: absolute; left: 0; top: 0; white-space: pre; will-change: opacity, filter, transform; }
 .soft { opacity: .5; }
-.v { position: fixed; left: 0; top: 0; border-radius: 9px; background: var(--ink); opacity: 0; will-change: transform, height; }
+.v { transform-origin: 50% 50%; position: fixed; left: 0; top: 0; border-radius: 9px; background: var(--ink); opacity: 0; will-change: transform, height; }

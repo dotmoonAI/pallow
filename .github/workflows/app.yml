@@ -1,0 +1,57 @@
+name: App
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'ui/**', 'tests/**', 'icons/**', 'Cargo.*', 'tauri.conf.json', '.github/workflows/app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "windows-${{ hashFiles('Cargo.lock') }}" }
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with: { name: Pallow-Windows, path: target/release/pallow.exe }
+  windows-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "windows-test-${{ hashFiles('Cargo.lock') }}" }
+      - run: source tests/config.sh && cargo build --locked --features driven
+      - run: cargo test --locked
+      - run: node --test tests/emoji.test.mjs
+      - name: Build the app the test writes into, and the hand that presses the keys
+        shell: pwsh
+        run: foreach ($n in 'form', 'hand') { $kind = if ($n -eq 'form') { 'winexe' } else { 'exe' }; & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:$kind /out:tests\$n.exe tests\$n.cs; if ($LASTEXITCODE) { exit 1 } }
+      - name: Use it, in a dark app, a light app and a browser
+        run: |
+          bad=0
+          for look in dark light edge; do echo "== $look"; LOOK=$look timeout 150 node tests/drive.mjs target/debug/pallow.exe || bad=1; sleep 2; done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-windows, path: tests/pictures/, if-no-files-found: ignore }
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev patchelf
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "linux-${{ hashFiles('Cargo.lock') }}" }
+      - run: npx -y @tauri-apps/cli@2 build -- --locked && mkdir -p ship && cp target/release/bundle/*/*.{deb,AppImage} ship/
+      - uses: actions/upload-artifact@v4
+        with: { name: Pallow-Linux, path: ship/, compression-level: 0 }
