@@ -30,10 +30,13 @@ const PT = {
   'You’re offline': 'Sem internet',
   'That didn’t work. Try again': 'Não deu certo. Tente de novo',
   // from the server and the computer
-  'That’s your week used up. I’m back on Monday.': 'Sua semana acabou. Volto na segunda.',
+  'That’s your week. Back on Monday': 'Sua semana acabou. Volto na segunda',
+  'The microphone is blocked': 'O microfone está bloqueado',
+  'Sign in again': 'Entre de novo',
   'Too many people are talking. Give it a minute.': 'Muita gente falando. Espere um minuto.',
   'Sign-in failed.': 'Não deu para entrar.',
   'Sign-in took too long. Try again.': 'Demorou demais. Tente de novo.',
+  'Wayland doesn’t let apps type for you. Pick Xorg when you sign in to your computer.': 'O Wayland não deixa apps digitarem por você. Escolha o Xorg ao entrar no computador.',
   'The computer didn’t allow that.': 'O computador não deixou.',
 };
 let portuguese = /^pt/i.test(navigator.language);

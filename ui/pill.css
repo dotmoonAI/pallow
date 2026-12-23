@@ -1,0 +1,11 @@
+html, body { height: 100%; overflow: hidden; background: transparent; }
+body { --ink: #000; --paper: #fff; font: 500 16px/22px Hanken, system-ui, sans-serif; letter-spacing: -.012em; user-select: none; -webkit-user-select: none; cursor: default; }
+/* White on dark apps, black on light ones. */
+body.light { --ink: #fff; --paper: #000; }
+#pill { position: fixed; left: 0; top: 0; height: 38px; border-radius: 19px; background: var(--paper); color: var(--ink); overflow: hidden; opacity: 0; will-change: transform, width; }
+#clip { position: absolute; inset: 0 14px 0 38px; overflow: hidden; }
+#clip.long { -webkit-mask-image: linear-gradient(90deg, transparent, #000 34px); mask-image: linear-gradient(90deg, transparent, #000 34px); }
+#say { position: absolute; left: 0; top: 8px; display: flex; height: 22px; white-space: pre; }
+.t { position: relative; flex: none; height: 22px; will-change: width; } .t span { position: absolute; left: 0; top: 0; white-space: pre; will-change: opacity, filter, transform; }
+.soft { opacity: .5; }
+.v { position: fixed; left: 0; top: 0; border-radius: 9px; background: var(--ink); opacity: 0; will-change: transform, height; }
