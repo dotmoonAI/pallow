@@ -51,7 +51,7 @@ const until = async (what, ask, ms = 6000) => { const from = Date.now(); for (;;
 const holds = () => by === 'edge' ? pad.text : readFileSync(out, 'utf8').replace(/\r/g, '').split('\0');
 let bad = 0, ended = false;
 const check = (name, ok, more = '') => { console.log(ok ? '  ok  ' : ' BAD  ', name, ok ? '' : more); if (!ok) bad++; };
-const step = async (name, go) => { if (ended) return; try { await go(); } catch (e) { check(name, false, e.message); await picture(`${by}-bad-${name.replace(/\W+/g, '-')}`); await press('escape'); await wait(800); } };
+const step = async (name, go) => { if (ended) return; try { await go(); } catch (e) { check(name, false, `${e.message}. The pill said: ${heard.slice(-6).join(' | ')}. Doors: ${seen.doors.length}`); await picture(`${by}-bad-${name.replace(/\W+/g, '-')}`); await press('escape'); await wait(800); } };
 const film = process.env.FILM && spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '30', '-video_size', '1280x800', '-i', process.env.DISPLAY, '-c:v', 'libx264', '-qp', '14', '-preset', 'ultrafast', process.env.FILM], { stdio: ['pipe', 'inherit', 'inherit'] });
 
 const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', at = `http://127.0.0.1:${server.address().port}`;
@@ -72,7 +72,8 @@ if (win) {
 if (win) console.log('       in front:', await order('front', 'Notes')); else x('windowactivate', '--sync', x('search', '--name', '^Notes$').split('\n')[0]);
 await wait(700);
 if (win) await order('copy', 'mine');
-const tap = () => press('right'), pill = () => inside('pill', `return { o: +document.getElementById('pill').style.opacity || 0, text: document.getElementById('say').innerText.replace(/\\s+/g, ' ').trim(), light: document.body.classList.contains('light'), at: document.body.dataset.at }`);
+const heard = [];
+const tap = () => press('right'), pill = async () => { const p = await inside('pill', `return { o: +document.getElementById('pill').style.opacity || 0, text: document.getElementById('say').innerText.replace(/\\s+/g, ' ').trim(), light: document.body.classList.contains('light'), at: document.body.dataset.at }`); if (p.text !== heard.at(-1)) heard.push(p.text); return p; };
 const clear = async () => { await press('ctrl', 'a'); await press('back'); await until('empty', () => holds()[0] === ''); };
 
 await step('a tap starts it and a tap ends it', async () => {

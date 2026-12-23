@@ -180,6 +180,9 @@ async fn search(bus: &zbus::Connection) -> Option<Ref> {
     None
 }
 
+/// There is no quicker way here.
+pub fn glance() -> Option<[i32; 4]> { None }
+
 /// Finds the typing cursor in the thing that has the keyboard.
 pub fn look() -> Spot {
     let Some((run, bus)) = BUS.get() else { return Spot::default() };

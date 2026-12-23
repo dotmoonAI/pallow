@@ -14,9 +14,20 @@ static class Program {
     static void Key(byte vk, bool up) { keybd_event(vk, 0, (vk == 0xA3 ? 1u : 0u) | (up ? 2u : 0u), UIntPtr.Zero); }
 
     [STAThread]
+    // Whoever holds the clipboard has to answer when the next app wants it, so the orders are read on the side.
     static void Main() {
         SetProcessDPIAware();
-        for (string line; (line = Console.ReadLine()) != null;) {
+        using (var here = new Form { ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, Opacity = 0, Size = new Size(1, 1) }) {
+            IntPtr _ = here.Handle;
+            var ears = new Thread(() => { for (string line; (line = Console.ReadLine()) != null;) { string one = line; here.Invoke((Action)(() => Obey(one))); } here.Invoke((Action)Application.ExitThread); });
+            ears.IsBackground = true;
+            ears.Start();
+            Application.Run();
+        }
+    }
+
+    static void Obey(string line) {
+        {
             string[] said = line.Split(new[] { ' ' }, 2);
             string answer = "ok";
             try {

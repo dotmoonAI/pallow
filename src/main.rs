@@ -112,11 +112,21 @@ async fn begin(app: &AppHandle) {
 
     let home = app.get_webview_window("settings").is_some_and(|w| w.is_focused().unwrap_or(false));
     *state.home.lock().unwrap() = home;
-    let spot = if home { state.own.lock().unwrap().clone() } else {
-        // Some apps are slow to say where their cursor is. The pill doesn't wait for those.
-        let (tell, hear) = tokio::sync::oneshot::channel();
-        std::thread::spawn(move || { let _ = tell.send(os::look()); });
-        tokio::time::timeout(Duration::from_millis(350), hear).await.ok().and_then(|s| s.ok()).unwrap_or_default()
+    if home {
+        let spot = state.own.lock().unwrap().clone();
+        let _ = put_pill(app, &spot);
+        state.spot.send_replace(Some(spot));
+        return;
+    }
+    let (tell, mut hear) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || { let _ = tell.send(os::look()); });
+    // Some apps are slow to say where their cursor is. The pill doesn't wait for those, but what is selected still counts.
+    let early = tokio::time::timeout(Duration::from_millis(350), &mut hear).await.ok().and_then(|s| s.ok());
+    let late = early.is_none();
+    if late { let _ = put_pill(app, &Spot { caret: os::glance(), ..Spot::default() }); }
+    let spot = match early {
+        Some(spot) => spot,
+        None => tokio::time::timeout(Duration::from_millis(1500), hear).await.ok().and_then(|s| s.ok()).unwrap_or_default(),
     };
     if spot.password {
         board().lock().unwrap().stop();
@@ -125,7 +135,7 @@ async fn begin(app: &AppHandle) {
         let _ = app.emit_to("pill", "cancel", ());
         return;
     }
-    let _ = put_pill(app, &spot);
+    if !late { let _ = put_pill(app, &spot); }
     state.spot.send_replace(Some(spot));
 }
 
@@ -166,7 +176,7 @@ fn put_pill(app: &AppHandle, spot: &Spot) -> Result<(), Box<dyn std::error::Erro
 #[tauri::command]
 async fn door(state: State<'_, App>, take: String) -> Reply<Value> {
     let mut spot = state.spot.subscribe();
-    let selected = tokio::time::timeout(Duration::from_secs(2), spot.wait_for(Option::is_some)).await.ok().and_then(|s| s.ok()?.clone()).and_then(|s| s.selected);
+    let selected = tokio::time::timeout(Duration::from_millis(2500), spot.wait_for(Option::is_some)).await.ok().and_then(|s| s.ok()?.clone()).and_then(|s| s.selected);
     let settings = state.settings.lock().unwrap().clone();
     state.net.ask(&json!({ "take": take, "language": settings.language, "words": settings.words, "selected": selected })).await
 }

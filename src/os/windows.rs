@@ -1,7 +1,7 @@
 //! Windows: a keyboard hook, UI Automation, the clipboard.
 
 use super::Spot;
-use std::{cell::RefCell, thread, time::{Duration, Instant}};
+use std::{cell::RefCell, sync::{mpsc, OnceLock}, thread, time::{Duration, Instant}};
 use tauri::WebviewWindow;
 use windows::{
     core::{w, Interface, HSTRING},
@@ -80,20 +80,47 @@ fn front() -> (HWND, u32, u32) {
     (front, thread, id)
 }
 
-/// Finds the typing cursor. Every app tells it in its own way, so it asks in all of them.
+/// Asks where the cursor is. Opening these eyes takes Windows a while, so they open once, when Pallow starts, and stay open.
+fn eyes() -> &'static mpsc::Sender<mpsc::Sender<Spot>> {
+    static EYES: OnceLock<mpsc::Sender<mpsc::Sender<Spot>>> = OnceLock::new();
+    EYES.get_or_init(|| {
+        let (ask, asked) = mpsc::channel::<mpsc::Sender<Spot>>();
+        thread::spawn(move || unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let eyes: Option<IUIAutomation> = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok();
+            // An app that hangs must not keep the next one waiting.
+            if let Some(patient) = eyes.as_ref().and_then(|e| e.cast::<IUIAutomation2>().ok()) { let _ = patient.SetConnectionTimeout(1500); let _ = patient.SetTransactionTimeout(1500); }
+            let _ = eyes.as_ref().map(|e| e.GetFocusedElement());
+            for tell in asked { let _ = tell.send(see(eyes.as_ref())); }
+        });
+        ask
+    })
+}
+/// Everything about where the text would go. An app seen for the first time can take a second to say it.
 pub fn look() -> Spot {
+    let (tell, hear) = mpsc::channel();
+    let _ = eyes().send(tell);
+    hear.recv_timeout(Duration::from_secs(4)).unwrap_or_default()
+}
+/// Only the cursor, for apps that show it the way Windows always did. This never takes long.
+pub fn glance() -> Option<[i32; 4]> {
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        let mut spot = Spot::default();
+        let (front, thread, _) = front();
+        let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        if front.is_invalid() || GetGUIThreadInfo(thread, &mut info).is_err() || info.hwndCaret.is_invalid() || info.rcCaret.bottom - info.rcCaret.top <= 3 { return None }
+        let (mut a, mut b) = (POINT { x: info.rcCaret.left, y: info.rcCaret.top }, POINT { x: info.rcCaret.right, y: info.rcCaret.bottom });
+        (ClientToScreen(info.hwndCaret, &mut a).as_bool() && ClientToScreen(info.hwndCaret, &mut b).as_bool()).then_some([a.x, a.y, b.x, b.y])
+    }
+}
+
+/// Every app tells it in its own way, so it asks in all of them.
+fn see(eyes: Option<&IUIAutomation>) -> Spot {
+    unsafe {
+        let mut spot = Spot { caret: glance(), ..Spot::default() };
         let (front, thread, _) = front();
         if front.is_invalid() { return spot }
         let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
         let known = GetGUIThreadInfo(thread, &mut info).is_ok();
-        if known && !info.hwndCaret.is_invalid() && info.rcCaret.bottom - info.rcCaret.top > 3 {
-            let (mut a, mut b) = (POINT { x: info.rcCaret.left, y: info.rcCaret.top }, POINT { x: info.rcCaret.right, y: info.rcCaret.bottom });
-            if ClientToScreen(info.hwndCaret, &mut a).as_bool() && ClientToScreen(info.hwndCaret, &mut b).as_bool() { spot.caret = Some([a.x, a.y, b.x, b.y]) }
-        }
-        let eyes: Option<IUIAutomation> = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok();
         if let Some(item) = eyes.and_then(|e| e.GetFocusedElement().ok()) {
             spot.password = item.CurrentIsPassword().is_ok_and(|p| p.as_bool());
             if spot.password { return spot }
@@ -283,7 +310,7 @@ pub fn shell_open(what: &str) -> Result<(), String> {
 
 // ---------- Pallow's own windows ----------
 
-pub fn prepare() {}
+pub fn prepare() { eyes(); }
 pub fn ready(_: &WebviewWindow) {}
 pub fn blends() -> bool { true }
 pub fn cut(_: &WebviewWindow, _: [f64; 4]) {}
