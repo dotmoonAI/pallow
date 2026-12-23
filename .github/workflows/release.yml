@@ -12,16 +12,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - name: The apps for Windows and Linux, as they were last built
+      - name: The app for Windows, as it was last built
         run: |
           mkdir -p ready got
-          for name in Pallow-Windows Pallow-Linux; do
+          for name in Pallow-Windows; do
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=50" --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and (.expired | not))][0].workflow_run.id')
             gh run download "$run" -n "$name" -D "got/$name"
           done
           cp got/Pallow-Windows/*.exe ready/Pallow.exe
-          cp got/Pallow-Linux/*.AppImage ready/Pallow.AppImage
-          cp got/Pallow-Linux/*.deb ready/Pallow.deb
       - name: The app for Android
         env: { KEY: "${{ secrets.PALLOW_KEYSTORE }}", PALLOW_KEYSTORE_PASSWORD: "${{ secrets.PALLOW_KEYSTORE_PASSWORD }}" }
         run: |

@@ -159,8 +159,8 @@ const week = {
 // ---- take it home
 // Turn this on with the first release. Until then the buttons would lead nowhere.
 const OUT = false;
-const at = 'https://github.com/dotmoonAI/pallow/releases/latest/download/', agent = navigator.userAgent, yours = /android/i.test(agent) ? 'Android' : /windows/i.test(agent) ? 'Windows' : /linux|x11/i.test(agent) ? 'Linux' : '';
-const files = [['Windows', 'Pallow.exe'], ['Linux', 'Pallow.AppImage'], ['Android', 'Pallow.apk']].sort((a, b) => (b[0] === yours) - (a[0] === yours)).map(([system, file]) => { const a = document.createElement('a'); if (OUT) a.href = at + file; a.textContent = system; a.translate = false; $('#files').append(a); return a; });
+const at = 'https://github.com/dotmoonAI/pallow/releases/latest/download/', agent = navigator.userAgent, yours = /android/i.test(agent) ? 'Android' : /windows/i.test(agent) ? 'Windows' : '';
+const files = [['Windows', 'Pallow.exe'], ['Android', 'Pallow.apk']].sort((a, b) => (b[0] === yours) - (a[0] === yours)).map(([system, file]) => { const a = document.createElement('a'); if (OUT) a.href = at + file; a.textContent = system; a.translate = false; $('#files').append(a); return a; });
 let over = null;
 for (const a of files) { a.onpointerenter = a.onfocus = () => { over = a; }; a.onpointerleave = a.onblur = () => { over = null; }; }
 if (!OUT) { const soon = document.createElement('p'); soon.className = 'soon'; soon.textContent = t('Out very soon.'); $('#note').before(soon); }

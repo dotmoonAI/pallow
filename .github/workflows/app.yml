@@ -44,14 +44,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures-windows, path: tests/pictures/, if-no-files-found: ignore }
-  linux:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev patchelf
-      - uses: actions/cache@v4
-        with: { path: "~/.cargo/registry\ntarget", key: "linux-${{ hashFiles('Cargo.lock') }}" }
-      - run: npx -y @tauri-apps/cli@2 build -- --locked && mkdir -p ship && cp target/release/bundle/*/*.{deb,AppImage} ship/
-      - uses: actions/upload-artifact@v4
-        with: { name: Pallow-Linux, path: ship/, compression-level: 0 }
